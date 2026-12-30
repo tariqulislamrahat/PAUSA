@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -110,10 +109,6 @@ class PermissionMonitor @Inject constructor(
         }
         safeStartActivity(intent)
     }
-
-    fun prepareVpnIntent(): Intent? = runCatching { VpnService.prepare(context) }.getOrNull()
-
-    fun isVpnPermissionGranted(): Boolean = prepareVpnIntent() == null
 
     private fun safeStartActivity(intent: Intent): Boolean {
         return runCatching {

@@ -15,8 +15,6 @@
         PAUSA intentionally declares NO INTERNET permission, NO QUERY_ALL_PACKAGES,
         NO SYSTEM_ALERT_WINDOW (uses TYPE_ACCESSIBILITY_OVERLAY), NO PACKAGE_USAGE_STATS,
         and NO KILL_BACKGROUND_PROCESSES.
-        Per-app internet blocking uses a local offline sinkhole VpnService (BIND_VPN_SERVICE)
-        that discards packets for blocked apps only without forwarding any traffic.
     -->
 
     <!-- Explicit package visibility only for supported social media apps -->
@@ -73,21 +71,6 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
-        </service>
-
-        <!-- Local offline per-app sinkhole VPN active strictly for blocked apps during focus sessions -->
-        <service
-            android:name=".system.service.PausaVpnService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="specialUse"
-            android:permission="android.permission.BIND_VPN_SERVICE">
-            <intent-filter>
-                <action android:name="android.net.VpnService" />
-            </intent-filter>
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local per-app network blocking for user-selected apps during active focus sessions" />
         </service>
 
         <!-- Safe session reconciliation across reboot, app update, and clock changes -->

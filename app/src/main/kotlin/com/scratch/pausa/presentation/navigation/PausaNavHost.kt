@@ -36,10 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.scratch.pausa.core.design.PausaIcons
@@ -283,7 +285,7 @@ fun PausaNavHost(
                             targetValue = 1f,
                             animationSpec = tween(
                                 durationMillis = duration,
-                                easing = PausaMotion.SlideEasing
+                                easing = PausaMotion.TabEasing
                             )
                         )
                         outgoingTabState.value = null
@@ -447,6 +449,9 @@ fun PausaNavHost(
                     exitingOverlay?.let { if (it !in this) add(it) }
                 }
 
+                val density = LocalDensity.current
+                val tabShiftPx = remember(density) { with(density) { 20.dp.toPx() } }
+
                 val selectedId = when (rootTab) {
                     PausaRoute.Home -> "home"
                     PausaRoute.ProtectedApps -> "protected"
@@ -490,6 +495,7 @@ fun PausaNavHost(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(padding)
+                                        .background(MaterialTheme.colorScheme.background)
                                         .clipToBounds()
                                 ) {
                                     Layout(
@@ -502,19 +508,33 @@ fun PausaNavHost(
                                                             .layoutId(tab)
                                                             .fillMaxSize()
                                                             .graphicsLayer {
-                                                                // Read tab transition state solely in layer phase:
-                                                                // zero recompositions and zero FBO blends per frame.
+                                                                // Rasterize animating tabs once into GPU textures and perform a tight
+                                                                // directional micro-slide + crossfade (low per-frame travel, zero CPU redraw).
                                                                 val out = outgoingTabState.value
                                                                 val target = rootTabState.value
                                                                 if (out == null) {
+                                                                    compositingStrategy = CompositingStrategy.Auto
+                                                                    alpha = 1f
                                                                     translationX = 0f
                                                                 } else {
                                                                     val p = tabProgress.value
                                                                     val dir = tabDirectionState.value
-                                                                    translationX = when (tab) {
-                                                                        target -> dir * size.width * (1f - p)
-                                                                        out -> -dir * size.width * 0.22f * p
-                                                                        else -> 0f
+                                                                    when (tab) {
+                                                                        target -> {
+                                                                            compositingStrategy = CompositingStrategy.Offscreen
+                                                                            alpha = 0.2f + (0.8f * p)
+                                                                            translationX = dir * tabShiftPx * (1f - p)
+                                                                        }
+                                                                        out -> {
+                                                                            compositingStrategy = CompositingStrategy.Offscreen
+                                                                            alpha = (1f - (p * 1.3f)).coerceIn(0f, 1f)
+                                                                            translationX = -dir * tabShiftPx * 0.4f * p
+                                                                        }
+                                                                        else -> {
+                                                                            compositingStrategy = CompositingStrategy.Auto
+                                                                            alpha = 1f
+                                                                            translationX = 0f
+                                                                        }
                                                                     }
                                                                 }
                                                             }

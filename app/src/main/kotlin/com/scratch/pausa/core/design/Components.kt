@@ -132,7 +132,7 @@ fun PausaNavigationBar(
     val reducedMotion = rememberReducedMotion()
     val indicatorMs = if (reducedMotion) 0 else PausaMotion.TAB_INDICATOR_MS
     val indicatorSpec = remember(indicatorMs) {
-        tween<Float>(durationMillis = indicatorMs, easing = PausaMotion.SlideEasing)
+        tween<Float>(durationMillis = indicatorMs, easing = PausaMotion.TabEasing)
     }
     val pillColor = MaterialTheme.colorScheme.primaryContainer
 

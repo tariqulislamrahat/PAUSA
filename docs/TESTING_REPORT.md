@@ -16,8 +16,7 @@
 - `com.scratch.pausa.domain.ComputeProtectionStatusUseCaseTest`: **6 / 6 passed** (0 failures, 0 errors, 0 skipped)
 - `com.scratch.pausa.domain.SessionDurationTest`: **2 / 2 passed** (0 failures, 0 errors, 0 skipped)
 - `com.scratch.pausa.session.SessionManagerTest`: **10 / 10 passed** (0 failures, 0 errors, 0 skipped)
-- `com.scratch.pausa.system.network.AppNetworkBlockPolicyTest`: **8 / 8 passed** (0 failures, 0 errors, 0 skipped)
-- **Total:** **51 / 51 passed**
+- **Total:** **43 / 43 passed**
 
 ### Lint (`.\gradlew.bat lintDebug --no-daemon`)
 - **Errors / Fatal:** `0`
@@ -27,15 +26,15 @@
 ### APK Validation
 - **Installable APK (R8-minified, resource-shrunk, signed v2/v3 with debug keystore):** `pausa.apk` (also published to release `v7.4.0` as `pausa-v7.4.0.apk`)
   - File size: `1,779,610` bytes (`1.70 MB`)
-  - SHA-256: `4D261A5488A24979CA3903574BFC3E59C4743F37CEA6837B252CB2D2878364AA`
+  - SHA-256: `E830DBF5FF5215EFAE07AC8E37FC2D34959886434A429E04D913378A3839FF3B`
   - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='28'`, `versionName='7.4.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, non-debuggable, ART Baseline Profile included, no `INTERNET` permission
   - `apksigner verify --verbose`: **Verifies** (APK Signature Scheme v2 and v3, 1 signer)
 - **Debug APK (`assembleDebug`):** `app/build/outputs/apk/debug/app-debug.apk`
   - File size: `14,387,281` bytes (`13.72 MB`)
-  - SHA-256: `CEBAF5CC39EE5340211CD3F10457FC2011F49B4277C7AC1669E181F7D7DDCD32`
+  - SHA-256: `927CF60CD9B8516B519369436FB71D78E9FAC09DB88F9E10BC64FEE12F5B4353`
 - **R8-minified, resource-shrunk release build (`assembleRelease`):** `app/build/outputs/apk/release/app-release-unsigned.apk`
-  - File size: `1,757,967` bytes (`1.68 MB` — **~8.2× smaller** than debug)
-  - SHA-256: `BA91C145A5C8751E934B1B4C01F3E3BC3678067AFE610FCC9F2F0ADFFE1F28D1`
+  - File size: `1,757,823` bytes (`1.68 MB` — **~8.2× smaller** than debug)
+  - SHA-256: `224FCF8651202CD2075C4C6B06D1B37EFF20DBA0BA2F4E10110E3665B3172836`
   - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='28'`, `versionName='7.4.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, label `PAUSA`, `provides-component:'accessibility'`
   - Built cleanly with R8 minification, resource shrinking, Compose mapping, and ART profile compilation (unsigned; sign with your own keystore per `docs/RELEASE_SIGNING.md`).
 
@@ -56,8 +55,7 @@
 | TikTok For You blocking | Reliable and responsive; other tabs allowed | **Unit tested** (`FeedDetectorsTest`); hardware check pending. |
 | Background monitoring & OEM restrictions | Stable within OS limits; truthful status when restricted | Hardened `ForegroundWindowPolicy`, `PausaMonitorService` (`context.startService()` while visible + immediate `startForeground()` + `START_NOT_STICKY`), `ACTION_SCREEN_OFF` retry pause, `onConfigurationChanged` display-metrics refresh, root visibility guard, API 26-32 node recycling, live Recovery status + battery link. **Multi-OEM physical verification pending**. |
 | Service recovery & teardown | Proper recovery, truthful UI status, zero `WindowLeaked` tokens | Implemented (`hideImmediate()`, `removeCallbacksAndMessages(null)`, `ComputeProtectionStatusUseCase` truthful status wording). Live kill/re-enable test pending. |
-| Per-app VPN internet blocking (`v7.4.0`) | When Feed, Reels, or Strict blocking is active (and VPN consent is granted), only the blocked app(s) lose internet while the existing popup continues appearing; other apps stay online and rules update immediately on toggle/mode change/stop | **Implemented and unit tested** (`AppNetworkBlockPolicyTest` 8/8), **compiled** (debug + R8 release), manifest verified (`BIND_VPN_SERVICE`, no `INTERNET` permission). **On-device live VPN test pending** (no device/emulator connected in this environment). |
-| Navigation & R8 build | Smooth, responsive, shrunk release compiles | Retained tabs, GPU slide transitions, warm icon/permission caching, idle pre-warming, and `assembleRelease` verified (`1.68 MB` unsigned, `1.70 MB` signed `pausa.apk` with ART Baseline Profile). |
+| Navigation & R8 build | Smooth, responsive, shrunk release compiles | Retained tabs, GPU-cached `145ms` tight directional slide + crossfade (`CompositingStrategy.Offscreen` during transitions), `130ms` nav pill indicator, warm caching, idle pre-warming, and `assembleRelease` verified (`1.68 MB` unsigned, `1.70 MB` signed `pausa.apk` with ART Baseline Profile). |
 
 ## Live Hardware Findings Fixed (`v7.2.4` - `v7.3.0`)
 

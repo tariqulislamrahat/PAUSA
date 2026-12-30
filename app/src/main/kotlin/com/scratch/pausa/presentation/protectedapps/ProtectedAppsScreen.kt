@@ -1,8 +1,5 @@
 package com.scratch.pausa.presentation.protectedapps
 
-import android.app.Activity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,11 +47,6 @@ fun ProtectedAppsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val vpnConsentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        viewModel.onVpnConsentResult(result.resultCode == Activity.RESULT_OK)
-    }
 
     DisposableEffect(lifecycleOwner) {
         var wasPaused = false
@@ -144,39 +136,6 @@ fun ProtectedAppsScreen(
                         vertical = PausaSpacing.sm
                     )
                 )
-            }
-
-            if (state.isSessionActive && state.vpnConsentRequired) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = PausaSpacing.screenHorizontal, vertical = PausaSpacing.xs),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.tertiaryContainer
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = PausaSpacing.lg, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Allow VPN to also block app internet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(
-                            onClick = {
-                                viewModel.prepareVpnIntent()?.let { vpnConsentLauncher.launch(it) }
-                                    ?: viewModel.onVpnConsentResult(true)
-                            }
-                        ) {
-                            Text("Allow", color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        }
-                    }
-                }
             }
 
             val selectedCount = state.apps.count { it.isInstalled && it.isSelected }

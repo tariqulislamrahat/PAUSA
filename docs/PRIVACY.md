@@ -5,7 +5,6 @@ PAUSA operates strictly locally on your Android device.
 ## Manifest Guarantees
 
 - **No `INTERNET` permission:** Android enforces that PAUSA cannot transmit any data over the network.
-- **Local sinkhole `BIND_VPN_SERVICE`:** When Feed, Reels, or Strict blocking is active (and the user grants Android VPN consent), `PausaVpnService` routes only those blocked apps' packages (`addAllowedApplication`) into an offline in-memory sinkhole and immediately discards packets. No traffic is forwarded, inspected, or logged, and all other apps bypass the VPN completely.
 - **No `QUERY_ALL_PACKAGES` permission:** Only supported social app package IDs are declared under `<queries>`.
 - **No `SYSTEM_ALERT_WINDOW` permission:** Blocking uses Android's built-in `TYPE_ACCESSIBILITY_OVERLAY`.
 - **No `PACKAGE_USAGE_STATS` permission:** Active supported apps are observed via `PAUSA Guard` (`AccessibilityService`) only.

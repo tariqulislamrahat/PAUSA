@@ -18,7 +18,7 @@ Make Time Intentional.
 | **Release Page** | [v7.4.0 Release Notes](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.4.0) |
 | **Package ID** | `com.scratch.pausa` (`versionCode 28`) |
 | **File Size** | `1.70 MB` (`1,779,610` bytes) |
-| **SHA-256** | `4D261A5488A24979CA3903574BFC3E59C4743F37CEA6837B252CB2D2878364AA` |
+| **SHA-256** | `E830DBF5FF5215EFAE07AC8E37FC2D34959886434A429E04D913378A3839FF3B` |
 | **Signing** | APK Signature Scheme v2/v3 (debug keystore; see [Release Signing](docs/RELEASE_SIGNING.md) for production keys) |
 
 > **Android 13+ sideloading:** If the Accessibility toggle is restricted after installing the APK, open **App info -> More (three dots) -> Allow restricted settings**, then enable **PAUSA Guard** in Accessibility settings.
@@ -63,7 +63,7 @@ When a restricted screen or app is triggered, PAUSA displays a calm full-screen 
 
 - **Offline by manifest:** Declares no `INTERNET` permission. Android enforces network isolation.
 - **No cloud backup:** Sets `android:allowBackup="false"` and excludes all domains in `backup_rules.xml` and `data_extraction_rules.xml`.
-- **Minimal permissions:** Uses only `BIND_ACCESSIBILITY_SERVICE` (user-enabled PAUSA Guard), optional `BIND_VPN_SERVICE` (local offline sinkhole for blocked apps only — zero traffic forwarded, zero inspection), `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, and optional `POST_NOTIFICATIONS`. Declares no `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, or `KILL_BACKGROUND_PROCESSES`.
+- **Minimal permissions:** Uses only `BIND_ACCESSIBILITY_SERVICE` (user-enabled PAUSA Guard), `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, and optional `POST_NOTIFICATIONS`. Declares no `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, or `KILL_BACKGROUND_PROCESSES`.
 - **Content-free inspection:** Accessibility snapshots immediately discard arbitrary text (messages, captions, usernames, passwords) and inspect only allowlisted chrome labels, resource IDs, class names, selection states, and geometry ratios in memory.
 - **Hardened components:** Immutable `PendingIntent` flags, `RECEIVER_NOT_EXPORTED` runtime receivers, parameterized Room queries, and non-exported `PausaMonitorService` and `BootReceiver`.
 - **Debug-only logging:** Technical `PAUSA_DETECTOR` logs are gated behind `BuildConfig.DEBUG`.
@@ -129,7 +129,7 @@ docs/               Architecture, privacy, recovery, release signing, and testin
 
 ## Verification and Limitations
 
-- **Unit tests:** 51/51 passed across detection, navigation matching, window policy, duration formatting, protection status, session management, and per-app network blocking policy.
+- **Unit tests:** 43/43 passed across detection, navigation matching, window policy, duration formatting, protection status, and session management.
 - **Lint:** 0 fatal, 0 errors.
 - **Release build:** R8 minification, resource shrinking, and ART Baseline Profile succeed (`1.68 MB` unsigned APK; `1.70 MB` signed).
 - **Hardware testing:** Verified `v7.2.6` live on Infinix Hot 20S (Android 12, Facebook `591.1.0.61.56`) for `PAUSA Guard` binding, Facebook Home Feed vs Reels tab separation, and Feed-suggestion `ImmersiveActivity` Reels blocking. `v7.3.0` was built, unit tested, and installed on the same device with zero post-install crashes. Live testing on other OEMs (Samsung, Xiaomi, Oppo, Vivo, Pixel) and full live passes on Instagram, YouTube, and TikTok remain pending.
