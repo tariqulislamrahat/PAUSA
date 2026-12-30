@@ -35,7 +35,6 @@ object PausaIcons {
     val DarkMode = R.drawable.ic_ms_dark_mode
     val LightMode = R.drawable.ic_ms_light_mode
     val BrightnessAuto = R.drawable.ic_ms_brightness_auto
-    val Vibration = R.drawable.ic_ms_vibration
     val VerifiedUser = R.drawable.ic_ms_verified_user
     val PrivacyTip = R.drawable.ic_ms_privacy_tip
     val Help = R.drawable.ic_ms_help

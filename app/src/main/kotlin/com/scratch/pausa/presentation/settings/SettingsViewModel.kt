@@ -24,17 +24,13 @@ import javax.inject.Inject
 
 private data class SettingsPrefSlice(
     val themeMode: ThemeMode,
-    val dynamicColorEnabled: Boolean,
-    val selectedAppCount: Int,
-    val hapticsEnabled: Boolean
+    val dynamicColorEnabled: Boolean
 )
 
 @Immutable
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val dynamicColorEnabled: Boolean = false,
-    val selectedAppCount: Int = 0,
-    val hapticsEnabled: Boolean = true,
     val isSessionActive: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,
     val isServiceConnected: Boolean = false,
@@ -62,9 +58,7 @@ class SettingsViewModel @Inject constructor(
             .map {
                 SettingsPrefSlice(
                     themeMode = it.themeMode,
-                    dynamicColorEnabled = it.dynamicColorEnabled,
-                    selectedAppCount = it.selectedAppIds.size,
-                    hapticsEnabled = it.hapticsEnabled
+                    dynamicColorEnabled = it.dynamicColorEnabled
                 )
             }
             .distinctUntilChanged()
@@ -79,8 +73,6 @@ class SettingsViewModel @Inject constructor(
                         current.copy(
                             themeMode = prefs.themeMode,
                             dynamicColorEnabled = prefs.dynamicColorEnabled,
-                            selectedAppCount = prefs.selectedAppCount,
-                            hapticsEnabled = prefs.hapticsEnabled,
                             isSessionActive = isActive
                         )
                     }
@@ -119,10 +111,5 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicColorEnabled(enabled: Boolean) {
         _uiState.update { it.copy(dynamicColorEnabled = enabled) }
         viewModelScope.launch { settingsRepository.setDynamicColorEnabled(enabled) }
-    }
-
-    fun setHapticsEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(hapticsEnabled = enabled) }
-        viewModelScope.launch { settingsRepository.setHapticsEnabled(enabled) }
     }
 }

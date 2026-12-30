@@ -18,6 +18,7 @@ import com.scratch.pausa.core.permissions.PermissionMonitor
 import com.scratch.pausa.data.repository.SettingsRepository
 import com.scratch.pausa.domain.model.ThemeMode
 import com.scratch.pausa.presentation.navigation.PausaNavHost
+import com.scratch.pausa.system.network.AppNetworkBlockController
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -37,10 +38,12 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var permissionMonitor: PermissionMonitor
     @Inject lateinit var serviceHealthMonitor: ServiceHealthMonitor
+    @Inject lateinit var appNetworkBlockController: AppNetworkBlockController
 
     override fun onResume() {
         super.onResume()
         serviceHealthMonitor.onMainActivityVisibilityChanged(true)
+        appNetworkBlockController.syncNow()
     }
 
     override fun onPause() {

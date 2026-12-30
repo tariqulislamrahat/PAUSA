@@ -13,8 +13,8 @@ android {
         applicationId = "com.scratch.pausa"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "7.3.0"
+        versionCode = 28
+        versionName = "7.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

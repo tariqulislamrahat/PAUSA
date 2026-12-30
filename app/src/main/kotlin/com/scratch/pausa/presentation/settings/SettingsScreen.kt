@@ -43,7 +43,6 @@ import com.scratch.pausa.domain.model.ThemeMode
 
 @Composable
 fun SettingsScreen(
-    onOpenProtectedApps: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onOpenRecovery: () -> Unit,
@@ -120,32 +119,10 @@ fun SettingsScreen(
             SectionHeading("Protection")
             PausaGroupedCard {
                 SettingsItem(
-                    title = "Protected",
-                    subtitle = "${state.selectedAppCount} selected",
-                    icon = PausaIcons.Shield,
-                    onClick = onOpenProtectedApps
-                )
-                GroupDivider()
-                SettingsItem(
                     title = "Permission",
                     subtitle = guardSubtitle,
                     icon = PausaIcons.Accessibility,
                     onClick = onOpenPermissions
-                )
-            }
-
-            SectionHeading("General")
-            PausaGroupedCard {
-                SettingsItem(
-                    title = "Haptics",
-                    icon = PausaIcons.Vibration,
-                    trailing = {
-                        Switch(
-                            checked = state.hapticsEnabled,
-                            onCheckedChange = viewModel::setHapticsEnabled
-                        )
-                    },
-                    onClick = { viewModel.setHapticsEnabled(!state.hapticsEnabled) }
                 )
             }
 

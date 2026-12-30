@@ -1,5 +1,6 @@
 package com.scratch.pausa.presentation.dashboard
 
+import android.content.Intent
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,6 +23,7 @@ import com.scratch.pausa.domain.usecase.DiscoverSupportedAppsUseCase
 import com.scratch.pausa.session.manager.SessionManager
 import com.scratch.pausa.session.manager.SessionRuntimeState
 import com.scratch.pausa.session.manager.StartSessionResult
+import com.scratch.pausa.system.network.AppNetworkBlockController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -50,8 +52,7 @@ data class DashboardTimerState(
 private data class DashboardPrefSlice(
     val defaultDurationMinutes: Int,
     val protectionMode: ProtectionMode,
-    val appBlockConfigs: Map<String, AppBlockConfig>,
-    val hapticsEnabled: Boolean
+    val appBlockConfigs: Map<String, AppBlockConfig>
 )
 
 private data class DashboardSessionMeta(
@@ -91,7 +92,7 @@ data class DashboardUiState(
         areNotificationsGranted = false,
         notificationsRequiredByOs = false
     ),
-    val hapticsEnabled: Boolean = true,
+    val vpnConsentRequired: Boolean = false,
     val systemStateLoaded: Boolean = false,
     val isStarting: Boolean = false,
     val showStartConfirmation: Boolean = false,
@@ -107,7 +108,8 @@ class DashboardViewModel @Inject constructor(
     private val serviceHealthMonitor: ServiceHealthMonitor,
     private val discoverSupportedApps: DiscoverSupportedAppsUseCase,
     private val computeProtectionStatus: ComputeProtectionStatusUseCase,
-    private val appInfoHelper: AppInfoHelper
+    private val appInfoHelper: AppInfoHelper,
+    private val appNetworkBlockController: AppNetworkBlockController
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -211,8 +213,7 @@ class DashboardViewModel @Inject constructor(
                 DashboardPrefSlice(
                     defaultDurationMinutes = it.defaultDurationMinutes,
                     protectionMode = it.protectionMode,
-                    appBlockConfigs = it.appBlockConfigs,
-                    hapticsEnabled = it.hapticsEnabled
+                    appBlockConfigs = it.appBlockConfigs
                 )
             }
             .distinctUntilChanged()
@@ -280,9 +281,16 @@ class DashboardViewModel @Inject constructor(
                         selectedMode = activeMode,
                         appBlockConfigs = meta.appBlockConfigs ?: prefs.appBlockConfigs,
                         pausesThisSession = pauses,
-                        permissions = if (current.systemStateLoaded) cachedPermissions else current.permissions,
-                        hapticsEnabled = prefs.hapticsEnabled
+                        permissions = if (current.systemStateLoaded) cachedPermissions else current.permissions
                     )
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            appNetworkBlockController.vpnConsentRequired.collect { needed ->
+                _uiState.update { current ->
+                    if (current.vpnConsentRequired == needed) current else current.copy(vpnConsentRequired = needed)
                 }
             }
         }
@@ -371,6 +379,25 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    fun prepareVpnIntent(): Intent? = appNetworkBlockController.prepareVpnIntent()
+
+    fun onVpnConsentResult(granted: Boolean) {
+        appNetworkBlockController.onVpnConsentResult(granted)
+        if (granted) {
+            _uiState.update {
+                if (it.inlineMessage == VPN_PERMISSION_MSG) it.copy(inlineMessage = null) else it
+            }
+        }
+    }
+
+    fun startSessionAfterVpnConsent(granted: Boolean) {
+        appNetworkBlockController.onVpnConsentResult(granted)
+        if (!granted) {
+            _uiState.update { it.copy(inlineMessage = VPN_PERMISSION_MSG) }
+        }
+        startSessionNow()
+    }
+
     fun requestStartSession(): Boolean {
         val state = _uiState.value
         if (state.isSessionActive || state.isStarting) return true
@@ -406,6 +433,17 @@ class DashboardViewModel @Inject constructor(
             startSessionNow()
         }
         return true
+    }
+
+    fun needsVpnConsentForSelection(): Boolean {
+        val state = _uiState.value
+        if (state.selectedApps.isEmpty()) return false
+        val needsInternetBlock = state.selectedMode == ProtectionMode.STRICT ||
+            state.selectedApps.any { info ->
+                val cfg = state.appBlockConfigs[info.app.id] ?: com.scratch.pausa.domain.model.AppBlockConfig.REELS_ONLY
+                cfg.blockFeed || cfg.blockReels
+            }
+        return needsInternetBlock && appNetworkBlockController.prepareVpnIntent() != null
     }
 
     fun dismissStartConfirmation() {
@@ -515,5 +553,7 @@ class DashboardViewModel @Inject constructor(
     companion object {
         private const val PERMISSION_REQUIRED_MSG =
             "Turn on PAUSA Guard in Accessibility settings to start."
+        private const val VPN_PERMISSION_MSG =
+            "Popup active. Allow VPN permission to also block app internet."
     }
 }

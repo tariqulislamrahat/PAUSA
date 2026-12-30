@@ -53,9 +53,6 @@ class SettingsRepository @Inject constructor(
     suspend fun setProtectionMode(mode: ProtectionMode) =
         preferences.setProtectionMode(mode)
 
-    suspend fun setHapticsEnabled(enabled: Boolean) =
-        preferences.setHapticsEnabled(enabled)
-
     suspend fun setNotificationsEnabled(enabled: Boolean) =
         preferences.setNotificationsEnabled(enabled)
 

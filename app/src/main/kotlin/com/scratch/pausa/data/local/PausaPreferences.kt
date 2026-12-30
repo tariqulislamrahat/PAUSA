@@ -34,7 +34,6 @@ data class UserPreferences(
     val dynamicColorEnabled: Boolean = false,
     val defaultDurationMinutes: Int = SessionDurationPreset.THIRTY_MIN.minutes,
     val protectionMode: ProtectionMode = ProtectionMode.NORMAL,
-    val hapticsEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val diagnosticModeEnabled: Boolean = false,
     val selectedAppIds: Set<String> = SupportedApp.entries
@@ -59,7 +58,6 @@ class PausaPreferences @Inject constructor(
         val DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
         val DEFAULT_DURATION_MINUTES = intPreferencesKey("default_duration_minutes")
         val PROTECTION_MODE = stringPreferencesKey("protection_mode_v5")
-        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val DIAGNOSTIC_MODE_ENABLED = booleanPreferencesKey("diagnostic_mode_enabled")
         val SELECTED_APP_IDS = stringSetPreferencesKey("selected_app_ids")
@@ -109,7 +107,6 @@ class PausaPreferences @Inject constructor(
             dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR_ENABLED] ?: false,
             defaultDurationMinutes = safeDuration,
             protectionMode = mode,
-            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             diagnosticModeEnabled = prefs[Keys.DIAGNOSTIC_MODE_ENABLED] ?: false,
             selectedAppIds = safeApps,
@@ -136,10 +133,6 @@ class PausaPreferences @Inject constructor(
 
     suspend fun setProtectionMode(mode: ProtectionMode) {
         dataStore.edit { it[Keys.PROTECTION_MODE] = mode.name }
-    }
-
-    suspend fun setHapticsEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
     }
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {

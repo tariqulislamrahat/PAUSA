@@ -55,7 +55,7 @@ import com.scratch.pausa.presentation.onboarding.OnboardingScreen
 import com.scratch.pausa.presentation.permissions.PermissionSetupScreen
 import com.scratch.pausa.presentation.protectedapps.ProtectedAppsScreen
 import com.scratch.pausa.presentation.settings.PrivacyScreen
-import com.scratch.pausa.presentation.settings.RecoveryRoute
+import com.scratch.pausa.presentation.settings.RecoveryScreen
 import com.scratch.pausa.presentation.settings.SettingsScreen
 import com.scratch.pausa.presentation.splash.SplashScreen
 import kotlinx.coroutines.CoroutineStart
@@ -423,7 +423,6 @@ fun PausaNavHost(
                     @Composable {
                         stateHolder.SaveableStateProvider(key = stateKeyFor(PausaRoute.Settings)) {
                             SettingsScreen(
-                                onOpenProtectedApps = onOpenProtectedApps,
                                 onOpenPermissions = onOpenPermissions,
                                 onOpenPrivacyPolicy = onOpenPrivacyPolicy,
                                 onOpenRecovery = onOpenRecovery
@@ -666,10 +665,7 @@ private fun OverlayLayerContent(
 
                 PausaRoute.History -> HistoryScreen(onBack = onBack)
                 PausaRoute.PrivacyPolicy -> PrivacyScreen(onBack = onBack)
-                PausaRoute.Recovery -> RecoveryRoute(
-                    permissionMonitor = permissionMonitor,
-                    onBack = onBack
-                )
+                PausaRoute.Recovery -> RecoveryScreen(onBack = onBack)
 
                 else -> Unit
             }

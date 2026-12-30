@@ -5,7 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -94,16 +94,6 @@ class PermissionMonitor @Inject constructor(
             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        if (!safeStartActivity(intent)) {
-            openAppDetailsSettings()
-        }
-    }
-
-    fun openAppDetailsSettings() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.fromParts("package", context.packageName, null)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
         safeStartActivity(intent)
     }
 
@@ -118,10 +108,12 @@ class PermissionMonitor @Inject constructor(
         val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        if (!safeStartActivity(intent)) {
-            openAppDetailsSettings()
-        }
+        safeStartActivity(intent)
     }
+
+    fun prepareVpnIntent(): Intent? = runCatching { VpnService.prepare(context) }.getOrNull()
+
+    fun isVpnPermissionGranted(): Boolean = prepareVpnIntent() == null
 
     private fun safeStartActivity(intent: Intent): Boolean {
         return runCatching {

@@ -1,5 +1,6 @@
 package com.scratch.pausa.presentation.protectedapps
 
+import android.content.Intent
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,7 @@ import com.scratch.pausa.domain.model.InstalledAppInfo
 import com.scratch.pausa.domain.model.ProtectionMode
 import com.scratch.pausa.domain.usecase.DiscoverSupportedAppsUseCase
 import com.scratch.pausa.session.manager.SessionManager
+import com.scratch.pausa.system.network.AppNetworkBlockController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,7 @@ data class ProtectedAppsUiState(
     val isLocked: Boolean = false,
     val isSessionActive: Boolean = false,
     val hasAccessibilityPermission: Boolean = false,
+    val vpnConsentRequired: Boolean = false,
     val isLoaded: Boolean = false
 )
 
@@ -42,7 +45,8 @@ class ProtectedAppsViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val permissionMonitor: PermissionMonitor,
     private val serviceHealthMonitor: ServiceHealthMonitor,
-    private val discoverSupportedApps: DiscoverSupportedAppsUseCase
+    private val discoverSupportedApps: DiscoverSupportedAppsUseCase,
+    private val appNetworkBlockController: AppNetworkBlockController
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProtectedAppsUiState())
@@ -139,6 +143,20 @@ class ProtectedAppsViewModel @Inject constructor(
                 }
             }
         }
+
+        viewModelScope.launch {
+            appNetworkBlockController.vpnConsentRequired.collect { needed ->
+                _uiState.update { current ->
+                    if (current.vpnConsentRequired == needed) current else current.copy(vpnConsentRequired = needed)
+                }
+            }
+        }
+    }
+
+    fun prepareVpnIntent(): Intent? = appNetworkBlockController.prepareVpnIntent()
+
+    fun onVpnConsentResult(granted: Boolean) {
+        appNetworkBlockController.onVpnConsentResult(granted)
     }
 
     fun refresh(forceRefresh: Boolean = true) {

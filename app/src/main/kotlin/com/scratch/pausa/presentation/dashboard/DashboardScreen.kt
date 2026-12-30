@@ -1,5 +1,8 @@
 package com.scratch.pausa.presentation.dashboard
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -118,6 +121,19 @@ fun DashboardScreen(
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val reducedMotion = rememberReducedMotion()
+    var pendingStartAfterVpn by remember { mutableStateOf(false) }
+
+    val vpnConsentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val granted = result.resultCode == Activity.RESULT_OK
+        if (pendingStartAfterVpn) {
+            pendingStartAfterVpn = false
+            viewModel.startSessionAfterVpnConsent(granted)
+        } else {
+            viewModel.onVpnConsentResult(granted)
+        }
+    }
 
     val latestIsTabActive by rememberUpdatedState(isTabActive)
     LaunchedEffect(isTabActiveFlow, isTabActive) {
@@ -266,6 +282,39 @@ fun DashboardScreen(
             }
 
             if (isActive) {
+                if (state.vpnConsentRequired) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Allow VPN permission to also pause app internet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    viewModel.prepareVpnIntent()?.let { intent ->
+                                        pendingStartAfterVpn = false
+                                        vpnConsentLauncher.launch(intent)
+                                    } ?: viewModel.onVpnConsentResult(true)
+                                }
+                            ) {
+                                Text("Allow", color = MaterialTheme.colorScheme.onTertiaryContainer)
+                            }
+                        }
+                    }
+                }
+
                 ActiveCountdownSection(
                     timerStateFlow = viewModel.timerState,
                     endTimeFormatted = endTimeFormatted,
@@ -315,9 +364,7 @@ fun DashboardScreen(
                     selectedMode = state.selectedMode,
                     enabled = true,
                     onSelect = { mode ->
-                        if (state.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         viewModel.selectMode(mode)
                     }
                 )
@@ -340,9 +387,7 @@ fun DashboardScreen(
                                 selected = state.activePreset == preset,
                                 heightDp = 38,
                                 onClick = {
-                                    if (state.hapticsEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     viewModel.applyPreset(preset)
                                 }
                             )
@@ -370,9 +415,7 @@ fun DashboardScreen(
                                     heightDp = 40,
                                     fillTextWidth = true,
                                     onClick = {
-                                        if (state.hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         viewModel.selectDuration(preset.minutes)
                                     },
                                     modifier = Modifier.weight(1f)
@@ -390,9 +433,7 @@ fun DashboardScreen(
                                     heightDp = 40,
                                     fillTextWidth = true,
                                     onClick = {
-                                        if (state.hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         viewModel.selectDuration(preset.minutes)
                                     },
                                     modifier = Modifier.weight(1f)
@@ -502,11 +543,23 @@ fun DashboardScreen(
                     isStarting = state.isStarting,
                     inlineMessage = state.inlineMessage,
                     onClick = {
-                        if (state.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (state.systemStateLoaded && !state.permissions.isProtectionReady) {
                             onOpenPermissions()
+                        } else if (state.selectedMode == ProtectionMode.NORMAL &&
+                            state.selectedApps.isNotEmpty() &&
+                            viewModel.needsVpnConsentForSelection()
+                        ) {
+                            val vpnIntent = viewModel.prepareVpnIntent()
+                            if (vpnIntent != null) {
+                                pendingStartAfterVpn = true
+                                vpnConsentLauncher.launch(vpnIntent)
+                            } else {
+                                val startedOrHandled = viewModel.requestStartSession()
+                                if (!startedOrHandled) {
+                                    onOpenPermissions()
+                                }
+                            }
                         } else {
                             val startedOrHandled = viewModel.requestStartSession()
                             if (!startedOrHandled) {
@@ -531,7 +584,20 @@ fun DashboardScreen(
             confirmLabel = "Confirm",
             dismissLabel = "Cancel",
             icon = PausaIcons.ShieldLock,
-            onConfirm = { viewModel.confirmStartSession() },
+            onConfirm = {
+                if (viewModel.needsVpnConsentForSelection()) {
+                    viewModel.dismissStartConfirmation()
+                    val vpnIntent = viewModel.prepareVpnIntent()
+                    if (vpnIntent != null) {
+                        pendingStartAfterVpn = true
+                        vpnConsentLauncher.launch(vpnIntent)
+                    } else {
+                        viewModel.confirmStartSession()
+                    }
+                } else {
+                    viewModel.confirmStartSession()
+                }
+            },
             onDismiss = { viewModel.dismissStartConfirmation() }
         )
     }
@@ -543,7 +609,6 @@ fun DashboardScreen(
     if (state.showCustomDurationDialog) {
         CustomDurationDialog(
             initialMinutes = state.selectedDurationMinutes,
-            hapticsEnabled = state.hapticsEnabled,
             onConfirm = { minutes ->
                 viewModel.selectDuration(minutes)
                 viewModel.dismissCustomDurationDialog()
@@ -731,7 +796,6 @@ private fun ActiveCountdownRing(
 @Composable
 private fun CustomDurationDialog(
     initialMinutes: Int,
-    hapticsEnabled: Boolean,
     onConfirm: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -777,9 +841,7 @@ private fun CustomDurationDialog(
                             val next = raw.roundToInt().coerceIn(0, stops.lastIndex)
                             if (next != stopIndex) {
                                 stopIndex = next
-                                if (hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                         },
                         valueRange = 0f..stops.lastIndex.toFloat(),

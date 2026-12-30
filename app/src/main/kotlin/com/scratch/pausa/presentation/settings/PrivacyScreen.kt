@@ -53,6 +53,10 @@ private val privacyItems = listOf(
         body = "No internet permission is declared. Preferences, timers, and history stay on your phone."
     ),
     PrivacyItem(
+        title = "Local per-app network guard",
+        body = "When feed or strict blocking is active, an optional local sinkhole VPN pauses internet access strictly for those blocked apps without forwarding, inspecting, or logging traffic. Other apps keep normal connectivity."
+    ),
+    PrivacyItem(
         title = "Accessibility access",
         body = "During an active session, PAUSA checks temporary visible layout signals—view IDs, selection states, and generic labels like Feed, Reels, or Shorts—for selected apps only. Snapshots are discarded right after classification."
     ),
