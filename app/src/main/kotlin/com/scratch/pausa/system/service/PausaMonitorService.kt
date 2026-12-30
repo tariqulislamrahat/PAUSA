@@ -117,7 +117,7 @@ class PausaMonitorService : Service() {
                 startTickLoop()
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -214,8 +214,11 @@ class PausaMonitorService : Service() {
 
         fun start(context: Context) {
             val intent = Intent(context, PausaMonitorService::class.java)
+            // Called only while MainActivity is visible; using startService() avoids Android 12+
+            // ForegroundServiceDidNotStartInTimeException if stopService() races before onStartCommand().
+            // onStartCommand() immediately promotes the service via startForeground().
             runCatching {
-                ContextCompat.startForegroundService(context, intent)
+                context.startService(intent)
             }
         }
 
@@ -236,19 +239,24 @@ class AndroidSessionMonitorController @Inject constructor(
     @Volatile
     private var lastStartAttemptMs: Long = 0L
 
+    @Volatile
+    private var startRequested: Boolean = false
+
     override fun ensureRunning() {
-        // Android 12+ throws ForegroundServiceDidNotStartInTimeException / bg-restriction crashes
-        // when startForegroundService() is called while no Activity is visible.
+        // Android 12+ restricts background foreground-service starts.
         // PausaAccessibilityService (system-bound) and WorkManager handle background protection/expiry.
         if (!serviceHealthMonitor.isMainActivityVisible) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (lastStartAttemptMs != 0L && now - lastStartAttemptMs < 15_000L) return
         lastStartAttemptMs = now
+        startRequested = true
         PausaMonitorService.start(context)
     }
 
     override fun stop() {
         lastStartAttemptMs = 0L
+        if (!startRequested) return
+        startRequested = false
         PausaMonitorService.stop(context)
     }
 }
