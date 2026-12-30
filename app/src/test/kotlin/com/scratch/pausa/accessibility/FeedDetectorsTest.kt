@@ -17,9 +17,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Unit tests verifying v6.0 strict Feed / Reels separation, elimination of
- * unselected-tab cross-category false positives, conflict guards, and the full
- * 4-state AppBlockConfig matrix (Feed only, Reels only, Both, Neither).
+ * Unit tests verifying v7.3 Feed (full-app + auto Reels) / Reels-only separation,
+ * elimination of unselected-tab cross-category false positives, conflict guards, and
+ * legacy FEED_ONLY normalization.
  */
 class FeedDetectorsTest {
 
@@ -41,21 +41,31 @@ class FeedDetectorsTest {
     }
 
     @Test
-    fun appBlockConfig_supportsAllFourStates_andRoundTrips() {
-        assertEquals(4, AppBlockConfig.entries.size)
-        assertEquals(AppBlockConfig.FEED_ONLY, AppBlockConfig.fromToggles(true, false))
-        assertEquals(AppBlockConfig.REELS_ONLY, AppBlockConfig.fromToggles(false, true))
+    fun appBlockConfig_autoSelectsReelsWithFeed_normalizesLegacyFeedOnly_andRoundTrips() {
+        assertEquals(3, AppBlockConfig.entries.size)
+        // Selecting Feed always selects Reels and enables whole-app blocking
+        assertEquals(AppBlockConfig.BOTH, AppBlockConfig.fromToggles(true, false))
         assertEquals(AppBlockConfig.BOTH, AppBlockConfig.fromToggles(true, true))
+        assertEquals(AppBlockConfig.REELS_ONLY, AppBlockConfig.fromToggles(false, true))
         assertEquals(AppBlockConfig.NONE, AppBlockConfig.fromToggles(false, false))
+        assertTrue(AppBlockConfig.BOTH.blocksWholeApp)
+        assertTrue(AppBlockConfig.BOTH.blockReels)
+        assertFalse(AppBlockConfig.REELS_ONLY.blocksWholeApp)
+        assertFalse(AppBlockConfig.NONE.blocksWholeApp)
+        assertEquals(AppBlockConfig.BOTH, AppBlockConfig.fromStorage("FEED_ONLY"))
 
         val original = mapOf(
-            "instagram" to AppBlockConfig.FEED_ONLY,
+            "instagram" to AppBlockConfig.BOTH,
             "facebook" to AppBlockConfig.BOTH,
             "youtube" to AppBlockConfig.REELS_ONLY,
             "tiktok" to AppBlockConfig.NONE
         )
         val decoded = AppCategoryLabels.decodeConfigMap(AppCategoryLabels.encodeConfigMap(original))
         assertEquals(original, decoded)
+        assertEquals(
+            AppBlockConfig.BOTH,
+            AppCategoryLabels.decodeConfigMap(setOf("instagram:FEED_ONLY"))["instagram"]
+        )
     }
 
     @Test
@@ -75,7 +85,6 @@ class FeedDetectorsTest {
         val result = engine.evaluate(homeFeedWithReelsTab)
         assertEquals(ScreenClassification.CONFIDENT_FEED, result.classification)
         assertEquals(ContentCategory.FEED, result.detectedCategory)
-        assertTrue(engine.shouldBlock(result, AppBlockConfig.FEED_ONLY))
         assertTrue(engine.shouldBlock(result, AppBlockConfig.BOTH))
         assertFalse(engine.shouldBlock(result, AppBlockConfig.REELS_ONLY))
         assertFalse(engine.shouldBlock(result, AppBlockConfig.NONE))
@@ -101,7 +110,6 @@ class FeedDetectorsTest {
         assertEquals(ContentCategory.REELS, reelsResult.detectedCategory)
         assertTrue(engine.shouldBlock(reelsResult, AppBlockConfig.REELS_ONLY))
         assertTrue(engine.shouldBlock(reelsResult, AppBlockConfig.BOTH))
-        assertFalse(engine.shouldBlock(reelsResult, AppBlockConfig.FEED_ONLY))
         assertFalse(engine.shouldBlock(reelsResult, AppBlockConfig.NONE))
 
         val dm = FeedNodeSnapshot(
@@ -155,7 +163,6 @@ class FeedDetectorsTest {
         val feedResult = engine.evaluate(feedWithReelsTab)
         assertEquals(ScreenClassification.CONFIDENT_FEED, feedResult.classification)
         assertEquals(ContentCategory.FEED, feedResult.detectedCategory)
-        assertTrue(engine.shouldBlock(feedResult, AppBlockConfig.FEED_ONLY))
         assertTrue(engine.shouldBlock(feedResult, AppBlockConfig.BOTH))
         assertFalse(engine.shouldBlock(feedResult, AppBlockConfig.REELS_ONLY))
         assertFalse(engine.shouldBlock(feedResult, AppBlockConfig.NONE))
@@ -172,7 +179,7 @@ class FeedDetectorsTest {
         val reelsResult = engine.evaluate(reels)
         assertEquals(ScreenClassification.CONFIDENT_REELS, reelsResult.classification)
         assertTrue(engine.shouldBlock(reelsResult, AppBlockConfig.REELS_ONLY))
-        assertFalse(engine.shouldBlock(reelsResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(reelsResult, AppBlockConfig.BOTH))
     }
 
     @Test
@@ -188,7 +195,7 @@ class FeedDetectorsTest {
         )
         val feedResult = engine.evaluate(homeFeedWithShortsTab)
         assertEquals(ScreenClassification.CONFIDENT_FEED, feedResult.classification)
-        assertTrue(engine.shouldBlock(feedResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(feedResult, AppBlockConfig.BOTH))
         assertFalse(engine.shouldBlock(feedResult, AppBlockConfig.REELS_ONLY))
 
         val shorts = FeedNodeSnapshot(
@@ -204,7 +211,7 @@ class FeedDetectorsTest {
         val shortsResult = engine.evaluate(shorts)
         assertEquals(ScreenClassification.CONFIDENT_REELS, shortsResult.classification)
         assertTrue(engine.shouldBlock(shortsResult, AppBlockConfig.REELS_ONLY))
-        assertFalse(engine.shouldBlock(shortsResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(shortsResult, AppBlockConfig.BOTH))
 
         val normalVideo = FeedNodeSnapshot(
             packageName = "com.google.android.youtube",
@@ -240,12 +247,12 @@ class FeedDetectorsTest {
         val forYouResult = engine.evaluate(forYou)
         assertEquals(ScreenClassification.CONFIDENT_REELS, forYouResult.classification)
         assertTrue(engine.shouldBlock(forYouResult, AppBlockConfig.REELS_ONLY))
-        assertFalse(engine.shouldBlock(forYouResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(forYouResult, AppBlockConfig.BOTH))
 
         val following = ambiguous.copy(selectedChromeLabels = setOf("following"))
         val followingResult = engine.evaluate(following)
         assertEquals(ScreenClassification.CONFIDENT_FEED, followingResult.classification)
-        assertTrue(engine.shouldBlock(followingResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(followingResult, AppBlockConfig.BOTH))
         assertFalse(engine.shouldBlock(followingResult, AppBlockConfig.REELS_ONLY))
     }
 
@@ -278,7 +285,7 @@ class FeedDetectorsTest {
         val reelsResult = engine.evaluate(modalReels)
         assertEquals(ScreenClassification.CONFIDENT_REELS, reelsResult.classification)
         assertTrue(engine.shouldBlock(reelsResult, AppBlockConfig.REELS_ONLY))
-        assertFalse(engine.shouldBlock(reelsResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(reelsResult, AppBlockConfig.BOTH))
 
         // Ordinary horizontal video (has horizontal SeekBar, no short-form remix/original-audio chrome)
         val ordinaryVideo = FeedNodeSnapshot(
@@ -343,7 +350,6 @@ class FeedDetectorsTest {
         val result = engine.evaluate(homeWithReelCard)
         assertEquals(ScreenClassification.CONFIDENT_FEED, result.classification)
         assertEquals(ContentCategory.FEED, result.detectedCategory)
-        assertTrue(engine.shouldBlock(result, AppBlockConfig.FEED_ONLY))
         assertTrue(engine.shouldBlock(result, AppBlockConfig.BOTH))
         assertFalse(engine.shouldBlock(result, AppBlockConfig.REELS_ONLY))
         assertFalse(engine.shouldBlock(result, AppBlockConfig.NONE))
@@ -355,7 +361,7 @@ class FeedDetectorsTest {
         val liveResult = engine.evaluate(liveModalReels)
         assertEquals(ScreenClassification.CONFIDENT_REELS, liveResult.classification)
         assertTrue(engine.shouldBlock(liveResult, AppBlockConfig.REELS_ONLY))
-        assertFalse(engine.shouldBlock(liveResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(liveResult, AppBlockConfig.BOTH))
     }
 
     @Test
@@ -410,7 +416,7 @@ class FeedDetectorsTest {
         val igResult = engine.evaluate(igHomeWithStaleClass)
         assertEquals(ScreenClassification.CONFIDENT_FEED, igResult.classification)
         assertFalse(engine.shouldBlock(igResult, AppBlockConfig.REELS_ONLY))
-        assertTrue(engine.shouldBlock(igResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(igResult, AppBlockConfig.BOTH))
 
         val ytVideoWithStaleClass = FeedNodeSnapshot(
             packageName = "com.google.android.youtube",
@@ -463,7 +469,7 @@ class FeedDetectorsTest {
         )
         val feedResult = engine.evaluate(scrolledFeed)
         assertEquals(ScreenClassification.CONFIDENT_FEED, feedResult.classification)
-        assertTrue(engine.shouldBlock(feedResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(feedResult, AppBlockConfig.BOTH))
         assertFalse(engine.shouldBlock(feedResult, AppBlockConfig.REELS_ONLY))
 
         // Standalone modal Reels viewer (no main tab bar, explicit Reels-only chrome) -> CONFIDENT_REELS
@@ -480,7 +486,7 @@ class FeedDetectorsTest {
         val reelsResult = engine.evaluate(standaloneReels)
         assertEquals(ScreenClassification.CONFIDENT_REELS, reelsResult.classification)
         assertTrue(engine.shouldBlock(reelsResult, AppBlockConfig.REELS_ONLY))
-        assertFalse(engine.shouldBlock(reelsResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(reelsResult, AppBlockConfig.BOTH))
 
         // Regular Profile tab remains NON_TARGET
         val profile = FeedNodeSnapshot(
@@ -541,7 +547,7 @@ class FeedDetectorsTest {
         val internalResult = engine.evaluate(withInternalLabel)
         assertEquals(ScreenClassification.CONFIDENT_REELS, internalResult.classification)
         assertTrue(engine.shouldBlock(internalResult, AppBlockConfig.REELS_ONLY))
-        assertFalse(engine.shouldBlock(internalResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(internalResult, AppBlockConfig.BOTH))
 
         // Path B: even without the internal Meta label, full-screen Reel control + rail/library/creator blocks
         val fallbackReelPlayer = withInternalLabel.copy(
@@ -550,7 +556,7 @@ class FeedDetectorsTest {
         val fallbackResult = engine.evaluate(fallbackReelPlayer)
         assertEquals(ScreenClassification.CONFIDENT_REELS, fallbackResult.classification)
         assertTrue(engine.shouldBlock(fallbackResult, AppBlockConfig.REELS_ONLY))
-        assertFalse(engine.shouldBlock(fallbackResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(fallbackResult, AppBlockConfig.BOTH))
 
         // Safety check: same chrome on Home Feed (with main tab bar or Home selected) stays allowed in Reels-only
         val feedWithSuggestionCard = withInternalLabel.copy(
@@ -560,7 +566,7 @@ class FeedDetectorsTest {
         val feedResult = engine.evaluate(feedWithSuggestionCard)
         assertEquals(ScreenClassification.CONFIDENT_FEED, feedResult.classification)
         assertFalse(engine.shouldBlock(feedResult, AppBlockConfig.REELS_ONLY))
-        assertTrue(engine.shouldBlock(feedResult, AppBlockConfig.FEED_ONLY))
+        assertTrue(engine.shouldBlock(feedResult, AppBlockConfig.BOTH))
 
         // Safety check: regular horizontal video inside ImmersiveActivity remains NON_TARGET
         val horizontalVideo = FeedNodeSnapshot(

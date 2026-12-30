@@ -211,7 +211,7 @@ class SessionManagerTest {
             selectedAppIds = setOf("instagram", "youtube"),
             mode = ProtectionMode.NORMAL,
             appBlockConfigs = mapOf(
-                "instagram" to AppBlockConfig.FEED_ONLY,
+                "instagram" to AppBlockConfig.BOTH,
                 "youtube" to AppBlockConfig.REELS_ONLY
             )
         )
@@ -219,12 +219,14 @@ class SessionManagerTest {
         assertTrue(env.manager.state.value.isActive)
         assertFalse(env.manager.state.value.isStrictActive)
         assertFalse(env.manager.state.value.isSettingsLocked)
-        assertEquals(AppBlockConfig.FEED_ONLY, env.manager.state.value.activeSession?.configFor("instagram"))
+        assertEquals(AppBlockConfig.BOTH, env.manager.state.value.activeSession?.configFor("instagram"))
+        assertTrue(env.manager.state.value.activeSession?.configFor("instagram")?.blocksWholeApp == true)
         assertEquals(AppBlockConfig.REELS_ONLY, env.manager.state.value.activeSession?.configFor("youtube"))
+        assertFalse(env.manager.state.value.activeSession?.configFor("youtube")?.blocksWholeApp == true)
 
         // Live Normal Mode config & app edits persist
-        env.manager.updateActiveNormalConfig("instagram", AppBlockConfig.BOTH)
-        assertEquals(AppBlockConfig.BOTH, env.repo.getActiveSession()?.configFor("instagram"))
+        env.manager.updateActiveNormalConfig("instagram", AppBlockConfig.REELS_ONLY)
+        assertEquals(AppBlockConfig.REELS_ONLY, env.repo.getActiveSession()?.configFor("instagram"))
 
         assertTrue(env.manager.updateActiveNormalAppSelection("facebook", true))
         assertTrue(env.manager.isPackageProtectedNow("com.facebook.katana"))
@@ -253,7 +255,7 @@ class SessionManagerTest {
             durationMinutes = 30,
             selectedAppIds = setOf("instagram", "youtube"),
             mode = ProtectionMode.STRICT,
-            appBlockConfigs = mapOf("instagram" to AppBlockConfig.FEED_ONLY)
+            appBlockConfigs = mapOf("instagram" to AppBlockConfig.BOTH)
         )
         assertTrue(result is StartSessionResult.Started)
         assertTrue(env.manager.state.value.isActive)
@@ -273,7 +275,7 @@ class SessionManagerTest {
         )
         assertFalse(env.manager.cancelNormalSession())
         assertTrue(env.manager.state.value.isActive)
-        env.manager.updateActiveNormalConfig("instagram", AppBlockConfig.FEED_ONLY)
+        env.manager.updateActiveNormalConfig("instagram", AppBlockConfig.BOTH)
         assertTrue(env.repo.getActiveSession()?.appBlockConfigs?.isEmpty() == true)
         assertFalse(env.manager.updateActiveNormalAppSelection("facebook", true))
         assertFalse(env.manager.isPackageProtectedNow("com.facebook.katana"))
@@ -288,7 +290,7 @@ class SessionManagerTest {
             durationMinutes = 30,
             selectedAppIds = setOf("instagram"),
             mode = ProtectionMode.NORMAL,
-            appBlockConfigs = mapOf("instagram" to AppBlockConfig.FEED_ONLY)
+            appBlockConfigs = mapOf("instagram" to AppBlockConfig.BOTH)
         )
         clock.boot = 2
         clock.elapsedMs = 5_000L
@@ -297,7 +299,7 @@ class SessionManagerTest {
         val restored = env.manager.restoreAndEvaluate()
         assertTrue(restored.isActive)
         assertEquals(ProtectionMode.NORMAL, restored.activeMode)
-        assertEquals(AppBlockConfig.FEED_ONLY, restored.activeSession?.configFor("instagram"))
+        assertEquals(AppBlockConfig.BOTH, restored.activeSession?.configFor("instagram"))
         assertEquals(20 * 60_000L, restored.remainingMs)
         assertEquals(20 * 60_000L, env.scheduler.lastScheduledDelayMs)
         assertEquals(2, env.repo.getActiveSession()?.bootCount)
