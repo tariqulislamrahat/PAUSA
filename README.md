@@ -7,6 +7,10 @@ Make Time Intentional.
 ![License](https://img.shields.io/badge/license-MIT-536F57?style=flat-square)
 ![Network](https://img.shields.io/badge/network-offline%20only-536F57?style=flat-square)
 
+![PAUSA promotional preview](assets/pausa-preview.gif)
+
+[Watch full 1080p video with sound](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/PAUSA_PROMOTIONAL_VIDEO.mp4)
+
 ## Download
 
 | Item | Details |
