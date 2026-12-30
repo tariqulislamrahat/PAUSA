@@ -120,6 +120,9 @@ class PausaAccessibilityService : AccessibilityService() {
             onOpenPausa = { handleUserOpenPausa() },
             onVisibilityChanged = { showing ->
                 serviceHealthMonitor.onOverlayVisibilityChanged(showing)
+                if (!showing) {
+                    mediaPauseHelper?.scheduleSafetyRelease()
+                }
             },
             onError = { error ->
                 if (BuildConfig.DEBUG) {
@@ -142,6 +145,7 @@ class PausaAccessibilityService : AccessibilityService() {
                     lastActivityClassName = ""
                     lastEvaluationMs = 0L
                     blockingState = BlockingState.NoActiveSession
+                    mediaPauseHelper?.release()
                     overlayManager?.hide()
                 } else if (blockingState is BlockingState.NoActiveSession) {
                     blockingState = BlockingState.Idle
@@ -169,6 +173,7 @@ class PausaAccessibilityService : AccessibilityService() {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         cancelPendingWork()
+                        mediaPauseHelper?.onScreenOff()
                     }
                     Intent.ACTION_USER_PRESENT,
                     Intent.ACTION_SCREEN_ON -> {
@@ -207,7 +212,7 @@ class PausaAccessibilityService : AccessibilityService() {
         } else {
             BlockingState.Idle
         }
-        mediaPauseHelper?.attemptPauseMedia(null)
+        mediaPauseHelper?.endSuppressionWithTail()
         mainHandler.post { runCatching { performGlobalAction(GLOBAL_ACTION_HOME) } }
     }
 
@@ -220,6 +225,7 @@ class PausaAccessibilityService : AccessibilityService() {
         } else {
             BlockingState.Idle
         }
+        mediaPauseHelper?.endSuppressionWithTail()
         runCatching {
             val intent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -411,7 +417,7 @@ class PausaAccessibilityService : AccessibilityService() {
             blockedAppLabel = supported.displayName,
             blockedSectionLabel = sectionLabel
         )
-        mediaPauseHelper?.attemptPauseMedia(resolveTargetWindowRoot(pkg))
+        mediaPauseHelper?.beginSuppression(resolveTargetWindowRoot(pkg))
         recordRealBlock(pkg, supported.id, matchedCategory.name, nowMs)
 
         if (BuildConfig.DEBUG) {
@@ -464,7 +470,10 @@ class PausaAccessibilityService : AccessibilityService() {
             blockingState = BlockingState.Idle
         }
         if (overlayShowing) {
+            mediaPauseHelper?.endSuppressionWithTail(focusTailMs = 1_000L, unmuteTailMs = 350L)
             overlayManager?.hide()
+        } else if (state is BlockingState.PopupVisible) {
+            mediaPauseHelper?.endSuppressionWithTail(focusTailMs = 800L, unmuteTailMs = 250L)
         }
     }
 
@@ -612,7 +621,7 @@ class PausaAccessibilityService : AccessibilityService() {
             blockedAppLabel = supported.displayName
         )
         val root = resolveTargetWindowRoot(pkg)
-        mediaPauseHelper?.attemptPauseMedia(root)
+        mediaPauseHelper?.beginSuppression(root)
         recordRealBlock(
             packageName = pkg,
             appId = supported.id,
@@ -707,7 +716,7 @@ class PausaAccessibilityService : AccessibilityService() {
                 blockedAppLabel = supported.displayName,
                 blockedSectionLabel = sectionLabel
             )
-            mediaPauseHelper?.attemptPauseMedia(root)
+            mediaPauseHelper?.beginSuppression(root)
             recordRealBlock(expectedPackage, supported.id, categoryKey, nowMs)
         } else if (isDismissCheck) {
             // Only hide an active Normal popup if user explicitly navigated back to a positively allowed screen
@@ -719,6 +728,7 @@ class PausaAccessibilityService : AccessibilityService() {
                 currentState.packageName == expectedPackage
             ) {
                 blockingState = BlockingState.Idle
+                mediaPauseHelper?.endSuppressionWithTail(focusTailMs = 600L, unmuteTailMs = 200L)
                 overlayManager?.hide()
             }
         } else if (blockingState !is BlockingState.PopupVisible) {

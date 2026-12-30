@@ -26,15 +26,15 @@
 ### APK Validation
 - **Installable APK (R8-minified, resource-shrunk, signed v2/v3 with debug keystore):** `pausa.apk` (also published to release `v7.4.0` as `pausa-v7.4.0.apk`)
   - File size: `1,779,610` bytes (`1.70 MB`)
-  - SHA-256: `F9925DBDB4D2D8A6D424B3C7D1CA5718360E178DC07203CA36A657F0E23F156C`
+  - SHA-256: `4CADA37F12FEDE4A011A8A2395251C93A8452828ADEE7C6F96EB00BDFBB1CE47`
   - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='28'`, `versionName='7.4.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, non-debuggable, ART Baseline Profile included, no `INTERNET` permission
   - `apksigner verify --verbose`: **Verifies** (APK Signature Scheme v2 and v3, 1 signer)
 - **Debug APK (`assembleDebug`):** `app/build/outputs/apk/debug/app-debug.apk`
   - File size: `14,880,707` bytes (`14.19 MB`)
-  - SHA-256: `AB9CC3B4F2EB79108E07551A80BAADAC28CEBA7F3124C162529CE574408CE8C2`
+  - SHA-256: `AAFD712B0CD370A540432B0A6C92C881571017F85CD3522CE82935FC94A20099`
 - **R8-minified, resource-shrunk release build (`assembleRelease`):** `app/build/outputs/apk/release/app-release-unsigned.apk`
   - File size: `1,758,203` bytes (`1.68 MB` — **~8.5× smaller** than debug)
-  - SHA-256: `E7C512FF8B2A80A70163AC673DB0CBD9850380B03CE30853056C76899E101814`
+  - SHA-256: `C85F4ACA074B4C80EA5F58B8B6F45DB82A0380F6CC360FCA0AA21B1B6B4F8165`
   - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='28'`, `versionName='7.4.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, label `PAUSA`, `provides-component:'accessibility'`
   - Built cleanly with R8 minification, resource shrinking, Compose mapping, and ART profile compilation (unsigned; sign with your own keystore per `docs/RELEASE_SIGNING.md`).
 

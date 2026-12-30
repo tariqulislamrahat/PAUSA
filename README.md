@@ -18,7 +18,7 @@ Make Time Intentional.
 | **Release Page** | [v7.4.0 Release Notes](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.4.0) |
 | **Package ID** | `com.scratch.pausa` (`versionCode 28`) |
 | **File Size** | `1.70 MB` (`1,779,610` bytes) |
-| **SHA-256** | `F9925DBDB4D2D8A6D424B3C7D1CA5718360E178DC07203CA36A657F0E23F156C` |
+| **SHA-256** | `4CADA37F12FEDE4A011A8A2395251C93A8452828ADEE7C6F96EB00BDFBB1CE47` |
 | **Signing** | APK Signature Scheme v2/v3 (debug keystore; see [Release Signing](docs/RELEASE_SIGNING.md) for production keys) |
 
 > **Android 13+ sideloading:** If the Accessibility toggle is restricted after installing the APK, open **App info -> More (three dots) -> Allow restricted settings**, then enable **PAUSA Guard** in Accessibility settings.
