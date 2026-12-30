@@ -4,7 +4,7 @@ Make Time Intentional.
 
 ## Download APK
 
-- **Latest Release (`v7.3.0`):** [Download pausa-v7.3.0.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/pausa-v7.3.0.apk)
+- **Latest Release (`v7.3.0`):** [Download pausa.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/pausa-v7.3.0.apk)
 - **Release Page:** [github.com/tariqulislamrahat/PAUSA/releases/tag/v7.3.0](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.3.0)
 - **Size:** `13.69 MB` (`14,359,234` bytes)
 - **SHA-256:** `0CB9CD479DC1704C43440FB8681AE462EE10832207BDECFC497E4FF31ACDE4C9`
