@@ -20,18 +20,21 @@
 
 ### Lint (`.\gradlew.bat lintDebug --no-daemon`)
 - **Errors / Fatal:** `0`
-- **Warnings:** `33` non-blocking warnings (+ `1` `AutoboxingStateCreation` hint)
+- **Warnings:** `33` non-blocking warnings (`2` hints)
 - HTML report: `app/build/reports/lint-results-debug.html`
 
 ### APK Validation
-- **Installable APK (signed v2, debug build):** `pausa.apk` (copied from `app/build/outputs/apk/debug/app-debug.apk`)
-  - File size: `14,359,234` bytes (`13.69 MB`)
-  - SHA-256: `0CB9CD479DC1704C43440FB8681AE462EE10832207BDECFC497E4FF31ACDE4C9`
-  - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='27'`, `versionName='7.3.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, label `PAUSA`, `provides-component:'accessibility'`
-  - `apksigner verify --verbose`: **Verifies** (APK Signature Scheme v2, 1 signer)
+- **Installable APK (R8-minified, resource-shrunk, signed v2/v3 with debug keystore):** `pausa.apk` (also published to release `v7.3.0` as `pausa-v7.3.0.apk`)
+  - File size: `1,779,666` bytes (`1.70 MB`)
+  - SHA-256: `6FC0BA3FFFD98F0A1F2EB60B7EDF1E93D0686F79041B1379B82BBBC711972005`
+  - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='27'`, `versionName='7.3.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, non-debuggable, ART Baseline Profile included
+  - `apksigner verify --verbose`: **Verifies** (APK Signature Scheme v2 and v3, 1 signer)
+- **Debug APK (`assembleDebug`):** `app/build/outputs/apk/debug/app-debug.apk`
+  - File size: `14,604,131` bytes (`13.93 MB`)
+  - SHA-256: `6A11548368D4F81364815308AB82DD585112D8BBDB64E38C95BD621633D9D1AB`
 - **R8-minified, resource-shrunk release build (`assembleRelease`):** `app/build/outputs/apk/release/app-release-unsigned.apk`
-  - File size: `1,742,159` bytes (`1.66 MB` — **~8.2× smaller** than debug)
-  - SHA-256: `3094EE813BAC0341EFA77478922DC8E011106E47BF0F1FF15F3E124416D6A164`
+  - File size: `1,758,543` bytes (`1.68 MB` — **~8.3× smaller** than debug)
+  - SHA-256: `64DBD19B0128E5B44004BA09C542B8BC119ABEC57409DF01D7C6F9A8BF5EF5B2`
   - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='27'`, `versionName='7.3.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, label `PAUSA`, `provides-component:'accessibility'`
   - Built cleanly with R8 minification, resource shrinking, Compose mapping, and ART profile compilation (unsigned; sign with your own keystore per `docs/RELEASE_SIGNING.md`).
 
@@ -52,7 +55,7 @@
 | TikTok For You blocking | Reliable and responsive; other tabs allowed | **Unit tested** (`FeedDetectorsTest`); hardware check pending. |
 | Background monitoring & OEM restrictions | Stable within OS limits; truthful status when restricted | Hardened `ForegroundWindowPolicy`, `PausaMonitorService` (`context.startService()` while visible + immediate `startForeground()` + `START_NOT_STICKY`), `ACTION_SCREEN_OFF` retry pause, `onConfigurationChanged` display-metrics refresh, root visibility guard, API 26-32 node recycling, live Recovery status + battery link. **Multi-OEM physical verification pending**. |
 | Service recovery & teardown | Proper recovery, truthful UI status, zero `WindowLeaked` tokens | Implemented (`hideImmediate()`, `removeCallbacksAndMessages(null)`, `ComputeProtectionStatusUseCase` truthful status wording). Live kill/re-enable test pending. |
-| Navigation & R8 build | Smooth, responsive, shrunk release compiles | `SaveableStateHolder`, instant tab swaps, `assembleRelease` verified at **1.66 MB** (`v7.3.0`). Multi-device runtime test pending. |
+| Navigation & R8 build | Smooth, responsive, shrunk release compiles | Retained tabs, GPU slide transitions, warm icon/permission caching, idle pre-warming, and `assembleRelease` verified (`1.68 MB` unsigned, `1.70 MB` signed `pausa.apk` with ART Baseline Profile). |
 
 ## Live Hardware Findings Fixed (`v7.2.4` - `v7.3.0`)
 

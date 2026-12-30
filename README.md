@@ -17,9 +17,9 @@ Make Time Intentional.
 | **Latest APK (`v7.3.0`)** | [pausa.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/pausa-v7.3.0.apk) |
 | **Release Page** | [v7.3.0 Release Notes](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.3.0) |
 | **Package ID** | `com.scratch.pausa` (`versionCode 27`) |
-| **File Size** | `13.69 MB` (`14,359,234` bytes) |
-| **SHA-256** | `0CB9CD479DC1704C43440FB8681AE462EE10832207BDECFC497E4FF31ACDE4C9` |
-| **Signing** | APK Signature Scheme v2 (debug keystore; see [Release Signing](docs/RELEASE_SIGNING.md) for production keys) |
+| **File Size** | `1.70 MB` (`1,779,666` bytes) |
+| **SHA-256** | `6FC0BA3FFFD98F0A1F2EB60B7EDF1E93D0686F79041B1379B82BBBC711972005` |
+| **Signing** | APK Signature Scheme v2/v3 (debug keystore; see [Release Signing](docs/RELEASE_SIGNING.md) for production keys) |
 
 > **Android 13+ sideloading:** If the Accessibility toggle is restricted after installing the APK, open **App info -> More (three dots) -> Allow restricted settings**, then enable **PAUSA Guard** in Accessibility settings.
 
@@ -131,7 +131,7 @@ docs/               Architecture, privacy, recovery, release signing, and testin
 
 - **Unit tests:** 43/43 passed across detection, navigation matching, window policy, duration formatting, protection status, and session management.
 - **Lint:** 0 fatal, 0 errors.
-- **Release build:** R8 minification and resource shrinking succeed (`1.66 MB` unsigned APK).
+- **Release build:** R8 minification, resource shrinking, and ART Baseline Profile succeed (`1.68 MB` unsigned APK; `1.70 MB` signed).
 - **Hardware testing:** Verified `v7.2.6` live on Infinix Hot 20S (Android 12, Facebook `591.1.0.61.56`) for `PAUSA Guard` binding, Facebook Home Feed vs Reels tab separation, and Feed-suggestion `ImmersiveActivity` Reels blocking. `v7.3.0` was built, unit tested, and installed on the same device with zero post-install crashes. Live testing on other OEMs (Samsung, Xiaomi, Oppo, Vivo, Pixel) and full live passes on Instagram, YouTube, and TikTok remain pending.
 - **Platform limitations:** Standard third-party Android apps cannot hide the system Accessibility shortcut toggle or stop the device owner from revoking permissions, force-stopping, or uninstalling the app.
 
