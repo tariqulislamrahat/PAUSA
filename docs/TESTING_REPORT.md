@@ -2,7 +2,7 @@
 
 **Application:** PAUSA (`com.scratch.pausa`)  
 **Studio:** SCRATCH  
-**Version:** `7.3.0` (`versionCode 27`)  
+**Version:** `7.4.0` (`versionCode 28`)  
 **Build System:** Gradle `9.1.0` / AGP `9.0.1` / Kotlin `2.3.20` / JDK `17.0.21.1`  
 **Target / Compile SDK:** `36` (Android 16) · **Minimum SDK:** `26` (Android 8.0)  
 
@@ -16,7 +16,8 @@
 - `com.scratch.pausa.domain.ComputeProtectionStatusUseCaseTest`: **6 / 6 passed** (0 failures, 0 errors, 0 skipped)
 - `com.scratch.pausa.domain.SessionDurationTest`: **2 / 2 passed** (0 failures, 0 errors, 0 skipped)
 - `com.scratch.pausa.session.SessionManagerTest`: **10 / 10 passed** (0 failures, 0 errors, 0 skipped)
-- **Total:** **43 / 43 passed**
+- `com.scratch.pausa.system.network.AppNetworkBlockPolicyTest`: **8 / 8 passed** (0 failures, 0 errors, 0 skipped)
+- **Total:** **51 / 51 passed**
 
 ### Lint (`.\gradlew.bat lintDebug --no-daemon`)
 - **Errors / Fatal:** `0`
@@ -24,18 +25,18 @@
 - HTML report: `app/build/reports/lint-results-debug.html`
 
 ### APK Validation
-- **Installable APK (R8-minified, resource-shrunk, signed v2/v3 with debug keystore):** `pausa.apk` (also published to release `v7.3.0` as `pausa-v7.3.0.apk`)
-  - File size: `1,779,666` bytes (`1.70 MB`)
-  - SHA-256: `6FC0BA3FFFD98F0A1F2EB60B7EDF1E93D0686F79041B1379B82BBBC711972005`
-  - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='27'`, `versionName='7.3.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, non-debuggable, ART Baseline Profile included
+- **Installable APK (R8-minified, resource-shrunk, signed v2/v3 with debug keystore):** `pausa.apk` (also published to release `v7.4.0` as `pausa-v7.4.0.apk`)
+  - File size: `1,779,610` bytes (`1.70 MB`)
+  - SHA-256: `4D261A5488A24979CA3903574BFC3E59C4743F37CEA6837B252CB2D2878364AA`
+  - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='28'`, `versionName='7.4.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, non-debuggable, ART Baseline Profile included, no `INTERNET` permission
   - `apksigner verify --verbose`: **Verifies** (APK Signature Scheme v2 and v3, 1 signer)
 - **Debug APK (`assembleDebug`):** `app/build/outputs/apk/debug/app-debug.apk`
-  - File size: `14,604,131` bytes (`13.93 MB`)
-  - SHA-256: `6A11548368D4F81364815308AB82DD585112D8BBDB64E38C95BD621633D9D1AB`
+  - File size: `14,387,281` bytes (`13.72 MB`)
+  - SHA-256: `CEBAF5CC39EE5340211CD3F10457FC2011F49B4277C7AC1669E181F7D7DDCD32`
 - **R8-minified, resource-shrunk release build (`assembleRelease`):** `app/build/outputs/apk/release/app-release-unsigned.apk`
-  - File size: `1,758,543` bytes (`1.68 MB` — **~8.3× smaller** than debug)
-  - SHA-256: `64DBD19B0128E5B44004BA09C542B8BC119ABEC57409DF01D7C6F9A8BF5EF5B2`
-  - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='27'`, `versionName='7.3.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, label `PAUSA`, `provides-component:'accessibility'`
+  - File size: `1,757,967` bytes (`1.68 MB` — **~8.2× smaller** than debug)
+  - SHA-256: `BA91C145A5C8751E934B1B4C01F3E3BC3678067AFE610FCC9F2F0ADFFE1F28D1`
+  - `aapt2 dump badging`: Valid; `com.scratch.pausa`, `versionCode='28'`, `versionName='7.4.0'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, label `PAUSA`, `provides-component:'accessibility'`
   - Built cleanly with R8 minification, resource shrinking, Compose mapping, and ART profile compilation (unsigned; sign with your own keystore per `docs/RELEASE_SIGNING.md`).
 
 ### Audits & Cleanup
@@ -55,6 +56,7 @@
 | TikTok For You blocking | Reliable and responsive; other tabs allowed | **Unit tested** (`FeedDetectorsTest`); hardware check pending. |
 | Background monitoring & OEM restrictions | Stable within OS limits; truthful status when restricted | Hardened `ForegroundWindowPolicy`, `PausaMonitorService` (`context.startService()` while visible + immediate `startForeground()` + `START_NOT_STICKY`), `ACTION_SCREEN_OFF` retry pause, `onConfigurationChanged` display-metrics refresh, root visibility guard, API 26-32 node recycling, live Recovery status + battery link. **Multi-OEM physical verification pending**. |
 | Service recovery & teardown | Proper recovery, truthful UI status, zero `WindowLeaked` tokens | Implemented (`hideImmediate()`, `removeCallbacksAndMessages(null)`, `ComputeProtectionStatusUseCase` truthful status wording). Live kill/re-enable test pending. |
+| Per-app VPN internet blocking (`v7.4.0`) | When Feed, Reels, or Strict blocking is active (and VPN consent is granted), only the blocked app(s) lose internet while the existing popup continues appearing; other apps stay online and rules update immediately on toggle/mode change/stop | **Implemented and unit tested** (`AppNetworkBlockPolicyTest` 8/8), **compiled** (debug + R8 release), manifest verified (`BIND_VPN_SERVICE`, no `INTERNET` permission). **On-device live VPN test pending** (no device/emulator connected in this environment). |
 | Navigation & R8 build | Smooth, responsive, shrunk release compiles | Retained tabs, GPU slide transitions, warm icon/permission caching, idle pre-warming, and `assembleRelease` verified (`1.68 MB` unsigned, `1.70 MB` signed `pausa.apk` with ART Baseline Profile). |
 
 ## Live Hardware Findings Fixed (`v7.2.4` - `v7.3.0`)

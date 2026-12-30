@@ -40,7 +40,8 @@ app/src/main/kotlin/com/scratch/pausa/
 │   ├── detection/            FeedDetector, FeedNodeSnapshot, FeedRuleEngine, platform detectors
 │   └── overlay/              BlockingOverlayManager (TYPE_ACCESSIBILITY_OVERLAY) and MediaPauseHelper
 ├── system/
-│   ├── service/              PausaMonitorService (active-session foreground monitor)
+│   ├── network/              AppNetworkBlockPolicy and AppNetworkBlockController
+│   ├── service/              PausaMonitorService and local per-app PausaVpnService
 │   ├── receiver/             BootReceiver (boot, package replace, clock/timezone changes)
 │   └── lifecycle/            SessionExpiryWorker (WorkManager expiry reconciliation)
 └── presentation/
@@ -57,7 +58,7 @@ app/src/main/kotlin/com/scratch/pausa/
 ## Key Technical Decisions
 
 1. **Zero `INTERNET` permission:** Offline operation is enforced by the Android OS manifest sandbox.
-2. **Minimal permissions:** Declares only `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, and `POST_NOTIFICATIONS` (optional on API 33+). `TYPE_ACCESSIBILITY_OVERLAY` avoids `SYSTEM_ALERT_WINDOW`, and `AccessibilityService` window events avoid `PACKAGE_USAGE_STATS`.
+2. **Minimal permissions:** Declares only `BIND_ACCESSIBILITY_SERVICE`, `BIND_VPN_SERVICE` (local offline per-app sinkhole for blocked apps only), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, and `POST_NOTIFICATIONS` (optional on API 33+). `TYPE_ACCESSIBILITY_OVERLAY` avoids `SYSTEM_ALERT_WINDOW`, and `AccessibilityService` window events avoid `PACKAGE_USAGE_STATS`.
 3. **Explicit `<queries>` visibility:** Lists only supported social app package names (`com.instagram.android`, `com.facebook.katana`, `com.google.android.youtube`, `com.zhiliaoapp.musically`, `com.ss.android.ugc.trill`) instead of `QUERY_ALL_PACKAGES`.
 4. **Reboot-safe monotonic timing:** Persists `startWallMs`, `endWallMs`, `durationMs`, `startElapsedRealtimeMs`, and `BOOT_COUNT`. Within the same boot cycle, countdown uses `elapsedRealtime()`; across reboots, it reconciles against `endWallMs` and re-anchors monotonic state.
 5. **Dual-layer pure-Kotlin detection:** Combines navigation-control click matching (Layer 1) with ephemeral destination snapshots (Layer 2) containing only allowlisted chrome labels, view IDs, class names, selection states, and geometry ratios. Ambiguous screens classify as `UNKNOWN` and are never blocked in Normal Mode.
