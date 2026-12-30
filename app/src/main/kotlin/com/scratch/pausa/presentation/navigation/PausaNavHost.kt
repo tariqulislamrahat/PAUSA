@@ -10,19 +10,24 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +45,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -124,12 +130,13 @@ private fun Modifier.blockPointerInputWhen(blocked: Boolean): Modifier =
 
 /**
  * High-performance navigation architecture for PAUSA:
- * - Retains the main Scaffold, PausaNavigationBar, and visited bottom tabs in composition so
- *   switching tabs and returning from secondary screens never tears down or rebuilds UI trees.
+ * - Retains the bottom navigation bar and visited tabs in a flat Column (zero Scaffold
+ *   SubcomposeLayout overhead) so switching tabs never recomposes PausaNavHost or any tab.
  * - Unplaces inactive tabs and covered screens when settled (zero draw, hit-test, focus, or
  *   accessibility overhead while keeping exact scroll positions and state warm).
- * - Runs all tab, push, and pop animations purely in GPU graphicsLayer phases (zero per-frame
- *   recomposition or re-measurement) with reduced-motion support.
+ * - Uses Material 3 fade-through + tight 16dp directional slide via CompositingStrategy.ModulateAlpha
+ *   strictly during animations: zero offscreen FBO texture allocations, zero CPU redraw per frame,
+ *   and crisp text separation at 60Hz/90Hz/120Hz.
  */
 @Composable
 fun PausaNavHost(
@@ -154,7 +161,8 @@ fun PausaNavHost(
     val navScope = rememberCoroutineScope()
 
     var currentFlow by remember { mutableStateOf<PausaRoute>(PausaRoute.Splash) }
-    var rootTab by remember { mutableStateOf<PausaRoute>(PausaRoute.Home) }
+    val rootTabState = remember { mutableStateOf<PausaRoute>(PausaRoute.Home) }
+    val selectedTabIndexState = remember { mutableIntStateOf(0) }
     val visitedTabs = remember { mutableStateListOf<PausaRoute>(PausaRoute.Home) }
     val outgoingTabState = remember { mutableStateOf<PausaRoute?>(null) }
     val tabDirectionState = remember { mutableStateOf(1f) }
@@ -169,8 +177,6 @@ fun PausaNavHost(
     val overlayProgress = remember { Animatable(1f) }
     var overlayJob by remember { mutableStateOf<Job?>(null) }
 
-    val isInMainFlow = currentFlow == PausaRoute.Home
-
     val pushRoute: (PausaRoute) -> Unit = remember {
         { route ->
             if (overlayStack.lastOrNull() != route) {
@@ -182,6 +188,7 @@ fun PausaNavHost(
                 }
                 exitingOverlay = null
                 overlayStack.add(route)
+                isHomeActiveFlow.value = false
                 val duration = latestEnterMs
                 if (duration == 0) {
                     transitioningOverlay = null
@@ -223,6 +230,7 @@ fun PausaNavHost(
                     if (overlayStack.none { it == popped }) {
                         stateHolder.removeState(stateKeyFor(popped))
                     }
+                    isHomeActiveFlow.value = overlayStack.isEmpty() && rootTabState.value == PausaRoute.Home
                     overlayJob = navScope.launch(start = CoroutineStart.UNDISPATCHED) {
                         overlayProgress.snapTo(1f)
                     }
@@ -241,6 +249,7 @@ fun PausaNavHost(
                         if (overlayStack.none { it == popped }) {
                             stateHolder.removeState(stateKeyFor(popped))
                         }
+                        isHomeActiveFlow.value = overlayStack.isEmpty() && rootTabState.value == PausaRoute.Home
                     }
                 }
             }
@@ -266,10 +275,13 @@ fun PausaNavHost(
             if (target !in visitedTabs) {
                 visitedTabs.add(target)
             }
-            if (rootTab != target) {
-                val previous = rootTab
-                tabDirectionState.value = if (tabIndexFor(target) >= tabIndexFor(previous)) 1f else -1f
-                rootTab = target
+            val previous = rootTabState.value
+            if (previous != target) {
+                val nextIndex = tabIndexFor(target)
+                tabDirectionState.value = if (nextIndex >= tabIndexFor(previous)) 1f else -1f
+                rootTabState.value = target
+                selectedTabIndexState.intValue = nextIndex
+                isHomeActiveFlow.value = overlayStack.isEmpty() && exitingOverlay == null && target == PausaRoute.Home
                 tabJob?.cancel()
                 val duration = latestTabMs
                 if (duration == 0) {
@@ -312,7 +324,12 @@ fun PausaNavHost(
         }
     }
 
-    val canNavigateBack = isInMainFlow && (overlayStack.isNotEmpty() || rootTab != PausaRoute.Home)
+    val canNavigateBack by remember {
+        derivedStateOf {
+            currentFlow == PausaRoute.Home &&
+                (overlayStack.isNotEmpty() || rootTabState.value != PausaRoute.Home)
+        }
+    }
     BackHandler(enabled = canNavigateBack) {
         if (overlayStack.isNotEmpty()) {
             popRoute()
@@ -359,7 +376,8 @@ fun PausaNavHost(
                 onContinue = {
                     latestOnCompleteOnboarding()
                     currentFlow = PausaRoute.Home
-                    rootTab = PausaRoute.Home
+                    rootTabState.value = PausaRoute.Home
+                    selectedTabIndexState.intValue = 0
                     if (PausaRoute.Home !in visitedTabs) {
                         visitedTabs.add(PausaRoute.Home)
                     }
@@ -373,11 +391,11 @@ fun PausaNavHost(
                 val isMainForeground = activeTopOverlay == null && exitingOverlay == null
 
                 SideEffect {
-                    isHomeActiveFlow.value = isMainForeground && rootTab == PausaRoute.Home
+                    isHomeActiveFlow.value = isMainForeground && rootTabState.value == PausaRoute.Home
                 }
 
                 // Stagger idle pre-warming after Home's first frame so first taps on Protected,
-                // Settings, History, Permission, and Recovery open instantly with cached data.
+                // Settings, History, and Permission open instantly with cached data.
                 LaunchedEffect(Unit) {
                     withFrameNanos { }
                     delay(120L)
@@ -396,11 +414,9 @@ fun PausaNavHost(
                 }
 
                 if (preloadHistory) {
-                    // Keeps formatted Room history/insights warm in memory for instant History open
                     hiltViewModel<HistoryViewModel>()
                 }
 
-                val rootTabState = rememberUpdatedState(rootTab)
                 val isMainForegroundState = rememberUpdatedState(isMainForeground)
                 val homeTabContent = remember(stateHolder) {
                     @Composable {
@@ -450,25 +466,19 @@ fun PausaNavHost(
                 }
 
                 val density = LocalDensity.current
-                val tabShiftPx = remember(density) { with(density) { 20.dp.toPx() } }
-
-                val selectedId = when (rootTab) {
-                    PausaRoute.Home -> "home"
-                    PausaRoute.ProtectedApps -> "protected"
-                    PausaRoute.Settings -> "settings"
-                    else -> "home"
-                }
+                val tabShiftPx = remember(density) { with(density) { 16.dp.toPx() } }
 
                 Layout(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
                     content = {
-                        // Layer 0: Retained Main Scaffold + pre-warmed retained tabs
-                        Box(
+                        // Layer 0: Flat retained Column + pre-warmed tabs (zero Scaffold SubcomposeLayout)
+                        Column(
                             modifier = Modifier
                                 .layoutId(LAYER_ID_MAIN)
                                 .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background)
                                 .graphicsLayer {
                                     if (isOverlayAnimating && underlyingOverlay == null) {
                                         val p = overlayProgress.value
@@ -481,98 +491,103 @@ fun PausaNavHost(
                                 .focusProperties { canFocus = isMainForegroundState.value }
                                 .blockPointerInputWhen(!isMainForeground)
                         ) {
-                            Scaffold(
-                                contentWindowInsets = WindowInsets.safeDrawing,
-                                bottomBar = {
-                                    PausaNavigationBar(
-                                        destinations = mainDestinations,
-                                        selectedRouteId = selectedId,
-                                        onSelect = onSelectNavId
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(
+                                        WindowInsets.safeDrawing.only(
+                                            WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                                        )
                                     )
-                                }
-                            ) { padding ->
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(padding)
-                                        .background(MaterialTheme.colorScheme.background)
-                                        .clipToBounds()
-                                ) {
-                                    Layout(
-                                        modifier = Modifier.fillMaxSize(),
-                                        content = {
-                                            visitedTabs.forEach { tab ->
-                                                key(tab) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .layoutId(tab)
-                                                            .fillMaxSize()
-                                                            .graphicsLayer {
-                                                                // Rasterize animating tabs once into GPU textures and perform a tight
-                                                                // directional micro-slide + crossfade (low per-frame travel, zero CPU redraw).
-                                                                val out = outgoingTabState.value
-                                                                val target = rootTabState.value
-                                                                if (out == null) {
-                                                                    compositingStrategy = CompositingStrategy.Auto
-                                                                    alpha = 1f
-                                                                    translationX = 0f
-                                                                } else {
-                                                                    val p = tabProgress.value
-                                                                    val dir = tabDirectionState.value
-                                                                    when (tab) {
-                                                                        target -> {
-                                                                            compositingStrategy = CompositingStrategy.Offscreen
-                                                                            alpha = 0.2f + (0.8f * p)
-                                                                            translationX = dir * tabShiftPx * (1f - p)
-                                                                        }
-                                                                        out -> {
-                                                                            compositingStrategy = CompositingStrategy.Offscreen
-                                                                            alpha = (1f - (p * 1.3f)).coerceIn(0f, 1f)
-                                                                            translationX = -dir * tabShiftPx * 0.4f * p
-                                                                        }
-                                                                        else -> {
-                                                                            compositingStrategy = CompositingStrategy.Auto
-                                                                            alpha = 1f
-                                                                            translationX = 0f
-                                                                        }
+                                    .clipToBounds()
+                            ) {
+                                Layout(
+                                    modifier = Modifier.fillMaxSize(),
+                                    content = {
+                                        visitedTabs.forEach { tab ->
+                                            key(tab) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .layoutId(tab)
+                                                        .fillMaxSize()
+                                                        .graphicsLayer {
+                                                            // Material 3 fade-through + tight 16dp slide with
+                                                            // ModulateAlpha: zero offscreen FBO allocation on tap.
+                                                            val out = outgoingTabState.value
+                                                            val target = rootTabState.value
+                                                            if (out == null) {
+                                                                compositingStrategy = CompositingStrategy.Auto
+                                                                alpha = 1f
+                                                                translationX = 0f
+                                                            } else {
+                                                                val p = tabProgress.value
+                                                                val dir = tabDirectionState.value
+                                                                when (tab) {
+                                                                    target -> {
+                                                                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                                                                        alpha = ((p - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                                                                        translationX = dir * tabShiftPx * (1f - p)
+                                                                    }
+                                                                    out -> {
+                                                                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                                                                        alpha = (1f - (p / 0.45f)).coerceIn(0f, 1f)
+                                                                        translationX = -dir * tabShiftPx * 0.35f * p
+                                                                    }
+                                                                    else -> {
+                                                                        compositingStrategy = CompositingStrategy.Auto
+                                                                        alpha = 1f
+                                                                        translationX = 0f
                                                                     }
                                                                 }
                                                             }
-                                                            .background(MaterialTheme.colorScheme.background)
-                                                            .focusProperties {
-                                                                canFocus = isMainForegroundState.value &&
-                                                                    tab == rootTabState.value
-                                                            }
-                                                    ) {
-                                                        when (tab) {
-                                                            PausaRoute.Home -> homeTabContent()
-                                                            PausaRoute.ProtectedApps -> protectedTabContent()
-                                                            PausaRoute.Settings -> settingsTabContent()
-                                                            else -> Unit
                                                         }
+                                                        .focusProperties {
+                                                            canFocus = isMainForegroundState.value &&
+                                                                tab == rootTabState.value
+                                                        }
+                                                ) {
+                                                    when (tab) {
+                                                        PausaRoute.Home -> homeTabContent()
+                                                        PausaRoute.ProtectedApps -> protectedTabContent()
+                                                        PausaRoute.Settings -> settingsTabContent()
+                                                        else -> Unit
                                                     }
                                                 }
                                             }
-                                        },
-                                        measurePolicy = { measurables, constraints ->
-                                            val measured = measurables.map { measurable ->
-                                                (measurable.layoutId as? PausaRoute) to measurable.measure(constraints)
-                                            }
-                                            layout(constraints.maxWidth, constraints.maxHeight) {
-                                                val out = outgoingTabState.value
-                                                val target = rootTabState.value
-                                                if (out != null && out != target) {
-                                                    measured.firstOrNull { it.first == out }?.second?.placeRelative(0, 0)
-                                                }
-                                                measured.firstOrNull { it.first == target }?.second?.placeRelative(0, 0)
+                                        }
+                                    },
+                                    measurePolicy = { measurables, constraints ->
+                                        val out = outgoingTabState.value
+                                        val target = rootTabState.value
+                                        var outPlaceable: Placeable? = null
+                                        var targetPlaceable: Placeable? = null
+                                        for (i in measurables.indices) {
+                                            val measurable = measurables[i]
+                                            val id = measurable.layoutId
+                                            val placeable = measurable.measure(constraints)
+                                            if (id == out && out != target) {
+                                                outPlaceable = placeable
+                                            } else if (id == target) {
+                                                targetPlaceable = placeable
                                             }
                                         }
-                                    )
-                                }
+                                        layout(constraints.maxWidth, constraints.maxHeight) {
+                                            outPlaceable?.placeRelative(0, 0)
+                                            targetPlaceable?.placeRelative(0, 0)
+                                        }
+                                    }
+                                )
                             }
+
+                            PausaNavigationBar(
+                                destinations = mainDestinations,
+                                selectedIndexState = selectedTabIndexState,
+                                onSelect = onSelectNavId
+                            )
                         }
 
-                        // Layer 1: Lightweight GPU scrim during overlay push/pop (zero text saveLayer alpha)
+                        // Layer 1: Lightweight GPU scrim during overlay push/pop
                         Box(
                             modifier = Modifier
                                 .layoutId(LAYER_ID_SCRIM)
@@ -608,7 +623,6 @@ fun PausaNavHost(
                                         .layoutId(overlayKey)
                                         .fillMaxSize()
                                         .graphicsLayer {
-                                            // Opaque hardware display-list slides (zero full-screen offscreen FBO blends)
                                             val p = overlayProgress.value
                                             when {
                                                 isExiting -> {
@@ -633,7 +647,7 @@ fun PausaNavHost(
                         }
                     },
                     measurePolicy = { measurables, constraints ->
-                        val byId = LinkedHashMap<Any, androidx.compose.ui.layout.Placeable>(measurables.size)
+                        val byId = LinkedHashMap<Any, Placeable>(measurables.size)
                         for (measurable in measurables) {
                             val id = measurable.layoutId ?: continue
                             byId[id] = measurable.measure(constraints)
@@ -644,7 +658,6 @@ fun PausaNavHost(
                                 byId[LAYER_ID_MAIN]?.placeRelative(0, 0)
                             }
                             if (isOverlayAnimating) {
-                                // Place underlying overlay before scrim when animating between two overlays
                                 underlyingOverlay?.let { under ->
                                     byId[stateKeyFor(under)]?.placeRelative(0, 0)
                                 }
@@ -691,7 +704,6 @@ private fun OverlayLayerContent(
             }
         }
         if (showLeadingEdge) {
-            // Crisp 1dp leading hairline adds physical slide depth with zero shadow shader cost
             Box(
                 modifier = Modifier
                     .fillMaxHeight()

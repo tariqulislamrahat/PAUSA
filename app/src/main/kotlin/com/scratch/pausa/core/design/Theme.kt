@@ -77,7 +77,7 @@ val PausaDarkColorScheme = darkColorScheme(
 
 @Composable
 fun PausaTheme(
-    themeMode: ThemeMode = ThemeMode.LIGHT,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {

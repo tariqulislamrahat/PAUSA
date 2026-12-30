@@ -29,7 +29,7 @@ private data class SettingsPrefSlice(
 
 @Immutable
 data class SettingsUiState(
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val isSessionActive: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,

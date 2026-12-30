@@ -13,8 +13,8 @@ import androidx.compose.ui.platform.LocalContext
  */
 object PausaMotion {
     const val CONTROL_MS = 100
-    const val TAB_MS = 145
-    const val TAB_INDICATOR_MS = 130
+    const val TAB_MS = 170
+    const val TAB_INDICATOR_MS = 170
     const val FLOW_MS = 200
     const val SCREEN_ENTER_MS = 220
     const val SCREEN_EXIT_MS = 185

@@ -30,7 +30,7 @@ private val Context.pausaDataStore: DataStore<Preferences> by preferencesDataSto
 
 data class UserPreferences(
     val onboardingCompleted: Boolean = false,
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val defaultDurationMinutes: Int = SessionDurationPreset.THIRTY_MIN.minutes,
     val protectionMode: ProtectionMode = ProtectionMode.NORMAL,
@@ -85,7 +85,7 @@ class PausaPreferences @Inject constructor(
             .map { it.id }
             .toSet()
         val themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[Keys.THEME_MODE] }
-            ?: ThemeMode.LIGHT
+            ?: ThemeMode.SYSTEM
         val rawDuration = prefs[Keys.DEFAULT_DURATION_MINUTES]
             ?: SessionDurationPreset.THIRTY_MIN.minutes
         val safeDuration = if (SessionDurationPreset.isValidDurationMinutes(rawDuration)) {

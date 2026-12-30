@@ -2,6 +2,7 @@ package com.scratch.pausa.core.design
 
 import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -21,7 +22,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -44,6 +48,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -60,9 +66,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -126,91 +136,118 @@ fun PausaTopBar(
 @Composable
 fun PausaNavigationBar(
     destinations: List<PausaNavDestination>,
-    selectedRouteId: String,
+    selectedIndexState: State<Int>,
     onSelect: (String) -> Unit
 ) {
     val reducedMotion = rememberReducedMotion()
     val indicatorMs = if (reducedMotion) 0 else PausaMotion.TAB_INDICATOR_MS
-    val indicatorSpec = remember(indicatorMs) {
-        tween<Float>(durationMillis = indicatorMs, easing = PausaMotion.TabEasing)
-    }
+    val selectedIndex = selectedIndexState.value.coerceIn(0, (destinations.size - 1).coerceAtLeast(0))
     val pillColor = MaterialTheme.colorScheme.primaryContainer
+    val indicatorPosition = remember { Animatable(selectedIndex.toFloat()) }
+    val rowPaddingPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val pillWidthPx = with(LocalDensity.current) { 60.dp.toPx() }
+    val pillHeightPx = with(LocalDensity.current) { 30.dp.toPx() }
+    val itemHeightPx = with(LocalDensity.current) { 56.dp.toPx() }
+    val pillOffsetYHolder = remember { FloatArray(1) { -1f } }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .height(64.dp)
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            destinations.forEach { dest ->
-                val selected = dest.routeId == selectedRouteId
-                val indicatorProgress = animateFloatAsState(
-                    targetValue = if (selected) 1f else 0f,
-                    animationSpec = indicatorSpec,
-                    label = "nav_pill_${dest.routeId}"
-                )
-                val onItemClick = remember(onSelect, dest.routeId) {
-                    { onSelect(dest.routeId) }
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onItemClick),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(60.dp)
-                            .height(30.dp)
-                            .drawBehind {
-                                val p = indicatorProgress.value
-                                if (p > 0.001f) {
-                                    val w = size.width * (0.55f + 0.45f * p)
-                                    val left = (size.width - w) * 0.5f
-                                    drawRoundRect(
-                                        color = pillColor.copy(alpha = p),
-                                        topLeft = Offset(left, 0f),
-                                        size = Size(w, size.height),
-                                        cornerRadius = CornerRadius(size.height * 0.5f, size.height * 0.5f)
-                                    )
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(if (selected) dest.selectedIcon else dest.icon),
-                            contentDescription = dest.label,
-                            modifier = Modifier.size(22.dp),
-                            tint = if (selected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
+    LaunchedEffect(selectedIndex, indicatorMs) {
+        if (indicatorMs == 0) {
+            indicatorPosition.snapTo(selectedIndex.toFloat())
+        } else {
+            indicatorPosition.animateTo(
+                targetValue = selectedIndex.toFloat(),
+                animationSpec = tween(durationMillis = indicatorMs, easing = PausaMotion.TabEasing)
+            )
+        }
+    }
+
+    val itemShape = remember { RoundedCornerShape(16.dp) }
+
+    // Flat Row without Surface/elevation wrapper and ONE sliding pill drawn strictly in drawBehind.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+            )
+            .height(64.dp)
+            .drawBehind {
+                if (destinations.isNotEmpty()) {
+                    val slotWidth = (size.width - rowPaddingPx * 2f) / destinations.size
+                    val centerX = rowPaddingPx + slotWidth * (indicatorPosition.value + 0.5f)
+                    val topY = if (pillOffsetYHolder[0] >= 0f) {
+                        ((size.height - itemHeightPx) * 0.5f) + pillOffsetYHolder[0]
+                    } else {
+                        (size.height - pillHeightPx) * 0.5f - 8.dp.toPx()
                     }
-                    Text(
-                        text = dest.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    val radius = pillHeightPx * 0.5f
+                    drawRoundRect(
+                        color = pillColor,
+                        topLeft = Offset(centerX - pillWidthPx * 0.5f, topY),
+                        size = Size(pillWidthPx, pillHeightPx),
+                        cornerRadius = CornerRadius(radius, radius)
                     )
                 }
+            }
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        destinations.forEachIndexed { index, dest ->
+            val isSelected = index == selectedIndex
+            val onItemClick = remember(onSelect, dest.routeId) {
+                { onSelect(dest.routeId) }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp)
+                    .clip(itemShape)
+                    .semantics {
+                        selected = isSelected
+                    }
+                    .clickable(role = Role.Tab, onClick = onItemClick),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(60.dp)
+                        .height(30.dp)
+                        .then(
+                            if (index == 0) {
+                                Modifier.onPlaced { coords ->
+                                    pillOffsetYHolder[0] = coords.positionInParent().y
+                                }
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(if (isSelected) dest.selectedIcon else dest.icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+                Text(
+                    text = dest.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
