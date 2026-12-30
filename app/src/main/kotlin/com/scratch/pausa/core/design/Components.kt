@@ -2,8 +2,11 @@ package com.scratch.pausa.core.design
 
 import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,14 +43,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -64,6 +75,7 @@ import com.scratch.pausa.domain.model.ProtectionMode
 import com.scratch.pausa.domain.model.ProtectionStatus
 import com.scratch.pausa.domain.model.ProtectionStatusType
 
+@Immutable
 data class PausaNavDestination(
     val routeId: String,
     val label: String,
@@ -117,6 +129,13 @@ fun PausaNavigationBar(
     selectedRouteId: String,
     onSelect: (String) -> Unit
 ) {
+    val reducedMotion = rememberReducedMotion()
+    val indicatorMs = if (reducedMotion) 0 else PausaMotion.TAB_INDICATOR_MS
+    val indicatorSpec = remember(indicatorMs) {
+        tween<Float>(durationMillis = indicatorMs, easing = PausaMotion.SlideEasing)
+    }
+    val pillColor = MaterialTheme.colorScheme.primaryContainer
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -133,12 +152,20 @@ fun PausaNavigationBar(
         ) {
             destinations.forEach { dest ->
                 val selected = dest.routeId == selectedRouteId
+                val indicatorProgress = animateFloatAsState(
+                    targetValue = if (selected) 1f else 0f,
+                    animationSpec = indicatorSpec,
+                    label = "nav_pill_${dest.routeId}"
+                )
+                val onItemClick = remember(onSelect, dest.routeId) {
+                    { onSelect(dest.routeId) }
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .height(56.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { onSelect(dest.routeId) },
+                        .clickable(onClick = onItemClick),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
                 ) {
@@ -146,14 +173,19 @@ fun PausaNavigationBar(
                         modifier = Modifier
                             .width(60.dp)
                             .height(30.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    Color.Transparent
+                            .drawBehind {
+                                val p = indicatorProgress.value
+                                if (p > 0.001f) {
+                                    val w = size.width * (0.55f + 0.45f * p)
+                                    val left = (size.width - w) * 0.5f
+                                    drawRoundRect(
+                                        color = pillColor.copy(alpha = p),
+                                        topLeft = Offset(left, 0f),
+                                        size = Size(w, size.height),
+                                        cornerRadius = CornerRadius(size.height * 0.5f, size.height * 0.5f)
+                                    )
                                 }
-                            ),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -359,44 +391,69 @@ fun FocusStatusCard(
 @Composable
 fun SessionTimer(
     remainingMs: Long,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    availableWidthDp: Float? = null
 ) {
     val formatted = DurationFormatter.formatCountdown(remainingMs)
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
 
-    BoxWithConstraints(
-        modifier = modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center
-    ) {
-        val availableWidthDp = maxWidth.value.coerceAtLeast(80f)
-        // Conservative tabular-digit glyph factor (DM Sans Medium + negative tracking)
-        val charCount = formatted.length.coerceAtLeast(5)
-        val glyphFactor = if (charCount <= 5) 0.56f else 0.59f
-        val maxFitSp = (availableWidthDp / (charCount * glyphFactor * fontScale))
-        val targetCapSp = when {
-            charCount <= 5 -> 44f
-            charCount <= 8 -> 33f
-            charCount == 9 -> 28f
-            else -> 24f
-        }
-        val fontSizeSp = minOf(targetCapSp, maxFitSp).coerceAtLeast(16f)
-        val lineHeightSp = fontSizeSp * 1.08f
-        val letterSpacingSp = if (charCount <= 5) -1.4f else -0.8f
-
-        Text(
-            text = formatted,
-            style = PausaTimerTextStyle.copy(
-                fontSize = fontSizeSp.sp,
-                lineHeight = lineHeightSp.sp,
-                letterSpacing = letterSpacingSp.sp
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip
+    if (availableWidthDp != null) {
+        SessionTimerText(
+            formatted = formatted,
+            availableWidthDp = availableWidthDp,
+            fontScale = fontScale,
+            modifier = modifier
         )
+    } else {
+        BoxWithConstraints(
+            modifier = modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            SessionTimerText(
+                formatted = formatted,
+                availableWidthDp = maxWidth.value,
+                fontScale = fontScale
+            )
+        }
     }
+}
+
+@Composable
+private fun SessionTimerText(
+    formatted: String,
+    availableWidthDp: Float,
+    fontScale: Float,
+    modifier: Modifier = Modifier
+) {
+    val safeWidthDp = availableWidthDp.coerceAtLeast(80f)
+    // Conservative tabular-digit glyph factor (DM Sans Medium + negative tracking)
+    val charCount = formatted.length.coerceAtLeast(5)
+    val glyphFactor = if (charCount <= 5) 0.56f else 0.59f
+    val maxFitSp = (safeWidthDp / (charCount * glyphFactor * fontScale))
+    val targetCapSp = when {
+        charCount <= 5 -> 44f
+        charCount <= 8 -> 33f
+        charCount == 9 -> 28f
+        else -> 24f
+    }
+    val fontSizeSp = minOf(targetCapSp, maxFitSp).coerceAtLeast(16f)
+    val lineHeightSp = fontSizeSp * 1.08f
+    val letterSpacingSp = if (charCount <= 5) -1.4f else -0.8f
+
+    Text(
+        text = formatted,
+        modifier = modifier,
+        style = PausaTimerTextStyle.copy(
+            fontSize = fontSizeSp.sp,
+            lineHeight = lineHeightSp.sp,
+            letterSpacing = letterSpacingSp.sp
+        ),
+        color = MaterialTheme.colorScheme.onBackground,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip
+    )
 }
 
 @Composable
@@ -421,10 +478,13 @@ fun AppIconImage(
     drawable: Drawable?,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    imageBitmap: ImageBitmap? = null
 ) {
-    val bitmap = remember(drawable) {
-        drawable?.toBitmap(width = 96, height = 96)?.asImageBitmap()
+    val bitmap = imageBitmap ?: remember(drawable) {
+        drawable?.let {
+            runCatching { it.toBitmap(width = 128, height = 128).asImageBitmap() }.getOrNull()
+        }
     }
     if (bitmap != null) {
         Image(
@@ -456,7 +516,8 @@ fun AppIconImage(
 fun ProtectedAppItem(
     name: String,
     drawable: Drawable?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    imageBitmap: ImageBitmap? = null
 ) {
     Row(
         modifier = modifier
@@ -468,6 +529,7 @@ fun ProtectedAppItem(
     ) {
         AppIconImage(
             drawable = drawable,
+            imageBitmap = imageBitmap,
             contentDescription = name,
             modifier = Modifier.size(20.dp)
         )
@@ -492,7 +554,8 @@ fun AppSelectionRow(
     isLocked: Boolean,
     statusIsPositive: Boolean,
     onToggle: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    imageBitmap: ImageBitmap? = null
 ) {
     val toggleEnabled = isInstalled && !isLocked
     Row(
@@ -506,6 +569,7 @@ fun AppSelectionRow(
     ) {
         AppIconImage(
             drawable = drawable,
+            imageBitmap = imageBitmap,
             contentDescription = appName,
             enabled = isInstalled,
             modifier = Modifier.size(44.dp)
@@ -711,70 +775,115 @@ fun PausaTonalIconBadge(
 }
 
 @Composable
+fun PausaSelectableChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    heightDp: Int = 40,
+    fillTextWidth: Boolean = false
+) {
+    val shape = remember(heightDp) { RoundedCornerShape((heightDp / 2).dp) }
+    val bgColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        Color.Transparent
+    }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
+    val baseModifier = modifier
+        .height(heightDp.dp)
+        .clip(shape)
+        .background(bgColor)
+        .then(
+            if (selected) {
+                Modifier
+            } else {
+                Modifier.border(width = 1.dp, color = borderColor, shape = shape)
+            }
+        )
+        .clickable(onClick = onClick)
+        .padding(horizontal = if (fillTextWidth) 8.dp else 16.dp)
+
+    Box(
+        modifier = baseModifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
 fun ProtectionModeSwitcher(
     selectedMode: ProtectionMode,
     enabled: Boolean,
     onSelect: (ProtectionMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    val outerShape = remember { RoundedCornerShape(18.dp) }
+    val innerShape = remember { RoundedCornerShape(14.dp) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(outerShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            ProtectionMode.entries.forEach { mode ->
-                val selected = mode == selectedMode
-                val bg = if (selected) {
-                    MaterialTheme.colorScheme.surfaceContainerLowest
-                } else {
-                    Color.Transparent
-                }
-                val fg = if (selected) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                val iconRes = when (mode) {
-                    ProtectionMode.NORMAL -> PausaIcons.Tune
-                    ProtectionMode.STRICT -> PausaIcons.ShieldLock
-                }
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .alpha(if (enabled || selected) 1f else 0.50f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(enabled = enabled) { onSelect(mode) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = bg
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(iconRes),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = if (selected) MaterialTheme.colorScheme.primary else fg
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = mode.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = fg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+        ProtectionMode.entries.forEach { mode ->
+            val selected = mode == selectedMode
+            val bg = if (selected) {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            } else {
+                Color.Transparent
+            }
+            val fg = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val iconRes = when (mode) {
+                ProtectionMode.NORMAL -> PausaIcons.Tune
+                ProtectionMode.STRICT -> PausaIcons.ShieldLock
+            }
+            val onItemClick = remember(onSelect, mode) { { onSelect(mode) } }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .alpha(if (enabled || selected) 1f else 0.50f)
+                    .clip(innerShape)
+                    .background(bg)
+                    .clickable(enabled = enabled, onClick = onItemClick)
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (selected) MaterialTheme.colorScheme.primary else fg
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = mode.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -789,89 +898,97 @@ fun AppBlockConfigSelector(
     onSelect: (AppBlockConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val chipShape = remember { RoundedCornerShape(14.dp) }
     val reelsLockedByFeed = selectedConfig.blockFeed
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        data class ToggleChip(
-            val label: String,
-            val checked: Boolean,
-            val interactive: Boolean,
-            val locked: Boolean,
-            val nextConfig: () -> AppBlockConfig
+        val feedClick = remember(onSelect, selectedConfig) {
+            { onSelect(AppBlockConfig.fromToggles(!selectedConfig.blockFeed, selectedConfig.blockReels)) }
+        }
+        val reelsClick = remember(onSelect, selectedConfig) {
+            { onSelect(AppBlockConfig.fromToggles(false, !selectedConfig.blockReels)) }
+        }
+        AppBlockTogglePill(
+            label = feedLabel,
+            checked = selectedConfig.blockFeed,
+            interactive = enabled,
+            locked = false,
+            enabled = enabled,
+            shape = chipShape,
+            onClick = feedClick,
+            modifier = Modifier.weight(1f)
         )
-        listOf(
-            ToggleChip(
-                label = feedLabel,
-                checked = selectedConfig.blockFeed,
-                interactive = enabled,
-                locked = false,
-                nextConfig = {
-                    // Selecting Feed automatically selects Reels (full-app block).
-                    AppBlockConfig.fromToggles(!selectedConfig.blockFeed, selectedConfig.blockReels)
-                }
-            ),
-            ToggleChip(
-                label = reelsLabel,
-                checked = selectedConfig.blockReels || reelsLockedByFeed,
-                interactive = enabled && !reelsLockedByFeed,
-                locked = reelsLockedByFeed,
-                nextConfig = {
-                    AppBlockConfig.fromToggles(false, !selectedConfig.blockReels)
+        AppBlockTogglePill(
+            label = reelsLabel,
+            checked = selectedConfig.blockReels || reelsLockedByFeed,
+            interactive = enabled && !reelsLockedByFeed,
+            locked = reelsLockedByFeed,
+            enabled = enabled,
+            shape = chipShape,
+            onClick = reelsClick,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun AppBlockTogglePill(
+    label: String,
+    checked: Boolean,
+    interactive: Boolean,
+    locked: Boolean,
+    enabled: Boolean,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .alpha(
+                when {
+                    !enabled -> 0.55f
+                    locked -> 0.80f
+                    else -> 1f
                 }
             )
-        ).forEach { chip ->
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .alpha(
-                        when {
-                            !enabled -> 0.55f
-                            chip.locked -> 0.80f
-                            else -> 1f
-                        }
-                    )
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(enabled = chip.interactive) { onSelect(chip.nextConfig()) },
-                shape = RoundedCornerShape(14.dp),
-                color = if (chip.checked) {
+            .clip(shape)
+            .background(
+                if (checked) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 }
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    if (chip.checked) {
-                        Icon(
-                            painter = painterResource(
-                                if (chip.locked) PausaIcons.Lock else PausaIcons.CheckCircle
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-                    Text(
-                        text = chip.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (chip.checked) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            )
+            .clickable(enabled = interactive, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (checked) {
+            Icon(
+                painter = painterResource(
+                    if (locked) PausaIcons.Lock else PausaIcons.CheckCircle
+                ),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Spacer(modifier = Modifier.width(6.dp))
         }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (checked) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

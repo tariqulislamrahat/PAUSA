@@ -6,7 +6,13 @@ import com.scratch.pausa.domain.model.AppBlockConfig
 import com.scratch.pausa.domain.model.ProtectionMode
 import com.scratch.pausa.domain.model.QuickPreset
 import com.scratch.pausa.domain.model.ThemeMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.shareIn
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,7 +20,23 @@ import javax.inject.Singleton
 class SettingsRepository @Inject constructor(
     private val preferences: PausaPreferences
 ) {
+    private val shareScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Single shared preference stream so DataStore decoding happens once per write
+     * instead of duplicating across MainActivity and every ViewModel.
+     * Uses shareIn(replay = 1) instead of stateIn so callers accurately detect first load.
+     */
     val preferencesFlow: Flow<UserPreferences> = preferences.userPreferencesFlow
+        .distinctUntilChanged()
+        .shareIn(
+            scope = shareScope,
+            started = SharingStarted.WhileSubscribed(
+                stopTimeoutMillis = 5_000L,
+                replayExpirationMillis = Long.MAX_VALUE
+            ),
+            replay = 1
+        )
 
     suspend fun setOnboardingCompleted(completed: Boolean) =
         preferences.setOnboardingCompleted(completed)

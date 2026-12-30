@@ -1,6 +1,8 @@
 package com.scratch.pausa.domain.model
 
 import android.graphics.drawable.Drawable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.ImageBitmap
 import com.scratch.pausa.core.common.SupportedApp
 
 enum class DetectionCapability(val label: String) {
@@ -9,12 +11,14 @@ enum class DetectionCapability(val label: String) {
     PERMISSION_UNAVAILABLE("Permission unavailable")
 }
 
+@Immutable
 data class InstalledAppInfo(
     val app: SupportedApp,
     val displayName: String,
     val packageName: String,
     val versionName: String?,
     val icon: Drawable?,
+    val iconBitmap: ImageBitmap? = null,
     val isInstalled: Boolean,
     val isSelected: Boolean,
     val capability: DetectionCapability

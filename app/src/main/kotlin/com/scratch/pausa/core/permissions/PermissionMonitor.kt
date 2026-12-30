@@ -23,6 +23,14 @@ class PermissionMonitor @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val serviceHealthMonitor: ServiceHealthMonitor
 ) {
+    @Volatile
+    var cachedSnapshot: PermissionSnapshot? = null
+        private set
+
+    @Volatile
+    var cachedBatteryRestricted: Boolean? = null
+        private set
+
     fun getSnapshot(): PermissionSnapshot {
         val accessibilityEnabled = isAccessibilityServiceEnabled()
         val serviceConnected = serviceHealthMonitor.healthState.value.isConnected
@@ -33,7 +41,12 @@ class PermissionMonitor @Inject constructor(
             isAccessibilityServiceConnected = serviceConnected,
             areNotificationsGranted = notificationsGranted,
             notificationsRequiredByOs = notificationsRequiredByOs
-        )
+        ).also { cachedSnapshot = it }
+    }
+
+    fun warmCache() {
+        getSnapshot()
+        isIgnoringBatteryOptimizations()
     }
 
     fun isAccessibilityServiceEnabled(): Boolean {
@@ -96,7 +109,9 @@ class PermissionMonitor @Inject constructor(
 
     fun isIgnoringBatteryOptimizations(): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
-        return runCatching { pm.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(true)
+        val ignoring = runCatching { pm.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(true)
+        cachedBatteryRestricted = !ignoring
+        return ignoring
     }
 
     fun openBatteryOptimizationSettings() {

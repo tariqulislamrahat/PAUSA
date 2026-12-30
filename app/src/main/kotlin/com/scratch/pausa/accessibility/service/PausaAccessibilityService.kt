@@ -446,14 +446,26 @@ class PausaAccessibilityService : AccessibilityService() {
     }
 
     private fun resetToIdleAndHide() {
+        val state = blockingState
+        val overlayShowing = overlayManager?.isShowing() == true
+        if (!overlayShowing &&
+            foregroundPackage == null &&
+            lastActivityClassName.isEmpty() &&
+            lastEvaluationMs == 0L &&
+            (state is BlockingState.Idle || state is BlockingState.NoActiveSession)
+        ) {
+            return
+        }
         cancelPendingWork()
         foregroundPackage = null
         lastActivityClassName = ""
         lastEvaluationMs = 0L
-        if (blockingState !is BlockingState.NoActiveSession) {
+        if (state !is BlockingState.NoActiveSession) {
             blockingState = BlockingState.Idle
         }
-        overlayManager?.hide()
+        if (overlayShowing) {
+            overlayManager?.hide()
+        }
     }
 
     private fun evaluateCurrentForegroundWindow() {

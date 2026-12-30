@@ -11,10 +11,14 @@ class DiscoverSupportedAppsUseCase @Inject constructor(
 ) {
     operator fun invoke(
         selectedAppIds: Set<String>,
-        hasAccessibilityPermission: Boolean
+        hasAccessibilityPermission: Boolean,
+        forceRefresh: Boolean = false
     ): List<InstalledAppInfo> {
         return SupportedApp.entries.map { supportedApp ->
-            val installed = appInfoHelper.resolveInstalledApp(supportedApp)
+            val installed = appInfoHelper.resolveInstalledApp(
+                supportedApp = supportedApp,
+                forceRefresh = forceRefresh
+            )
             val capability = when {
                 installed == null -> DetectionCapability.DETECTION_NOT_VERIFIED
                 !hasAccessibilityPermission -> DetectionCapability.PERMISSION_UNAVAILABLE
@@ -26,6 +30,7 @@ class DiscoverSupportedAppsUseCase @Inject constructor(
                 packageName = installed?.packageName ?: supportedApp.packageNames.first(),
                 versionName = installed?.versionName,
                 icon = installed?.icon,
+                iconBitmap = installed?.iconBitmap,
                 isInstalled = installed != null,
                 isSelected = supportedApp.id in selectedAppIds,
                 capability = capability

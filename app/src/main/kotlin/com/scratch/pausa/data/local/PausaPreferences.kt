@@ -19,6 +19,7 @@ import com.scratch.pausa.domain.model.SessionDurationPreset
 import com.scratch.pausa.domain.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -114,7 +115,7 @@ class PausaPreferences @Inject constructor(
             selectedAppIds = safeApps,
             appBlockConfigs = configs
         )
-    }
+    }.distinctUntilChanged()
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }

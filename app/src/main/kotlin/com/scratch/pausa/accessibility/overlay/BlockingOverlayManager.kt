@@ -48,6 +48,13 @@ class BlockingOverlayManager(
     @Volatile
     private var overlayView: View? = null
 
+    @Volatile
+    private var pendingShow: Boolean = false
+
+    private var cachedRemainingView: TextView? = null
+    private var cachedProgressView: ProgressBar? = null
+    private var cachedEndsAtView: TextView? = null
+
     private var sessionInfoProvider: (() -> OverlaySessionInfo)? = null
     private var countdownTick: Runnable? = null
     private var cachedEndWallMs: Long? = null
@@ -61,6 +68,7 @@ class BlockingOverlayManager(
         onShowResult: ((Boolean) -> Unit)? = null
     ) {
         val action = Runnable {
+            pendingShow = false
             this.sessionInfoProvider = sessionInfoProvider
             val existing = overlayView
             if (existing != null) {
@@ -130,6 +138,9 @@ class BlockingOverlayManager(
 
             if (error == null) {
                 overlayView = view
+                cachedRemainingView = view.findViewById(R.id.pausa_overlay_remaining)
+                cachedProgressView = view.findViewById(R.id.pausa_overlay_progress)
+                cachedEndsAtView = view.findViewById(R.id.pausa_overlay_ends_at)
                 ensureCountdownTicking()
                 onVisibilityChanged(true)
                 onShowResult?.invoke(true)
@@ -141,6 +152,7 @@ class BlockingOverlayManager(
         if (Looper.myLooper() == Looper.getMainLooper()) {
             action.run()
         } else {
+            pendingShow = true
             mainHandler.postAtFrontOfQueue(action)
         }
     }
@@ -212,9 +224,9 @@ class BlockingOverlayManager(
     }
 
     private fun updateLiveTimer(view: View, info: OverlaySessionInfo) {
-        val remainingView = view.findViewById<TextView>(R.id.pausa_overlay_remaining)
-        val progressView = view.findViewById<ProgressBar>(R.id.pausa_overlay_progress)
-        val endsAtView = view.findViewById<TextView>(R.id.pausa_overlay_ends_at)
+        val remainingView = cachedRemainingView ?: view.findViewById<TextView>(R.id.pausa_overlay_remaining)
+        val progressView = cachedProgressView ?: view.findViewById<ProgressBar>(R.id.pausa_overlay_progress)
+        val endsAtView = cachedEndsAtView ?: view.findViewById<TextView>(R.id.pausa_overlay_ends_at)
 
         if (info.remainingMs > 0L) {
             remainingView?.text = DurationFormatter.formatCountdown(info.remainingMs)
@@ -246,11 +258,18 @@ class BlockingOverlayManager(
     }
 
     fun hide() {
-        mainHandler.post { hideInternal() }
+        // Avoid flooding the main Looper with no-op Runnables during in-app navigation events
+        if (overlayView == null && countdownTick == null && !pendingShow) return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            hideInternal()
+        } else {
+            mainHandler.post { hideInternal() }
+        }
     }
 
     /** Synchronous teardown helper for Service.onDestroy/onUnbind to avoid WindowLeaked tokens. */
     fun hideImmediate() {
+        if (overlayView == null && countdownTick == null && !pendingShow) return
         if (Looper.myLooper() == Looper.getMainLooper()) {
             hideInternal()
         } else {
@@ -259,9 +278,13 @@ class BlockingOverlayManager(
     }
 
     private fun hideInternal() {
+        pendingShow = false
         countdownTick?.let { mainHandler.removeCallbacks(it) }
         countdownTick = null
         sessionInfoProvider = null
+        cachedRemainingView = null
+        cachedProgressView = null
+        cachedEndsAtView = null
         val view = overlayView ?: return
         overlayView = null
         runCatching { windowManager?.removeViewImmediate(view) }

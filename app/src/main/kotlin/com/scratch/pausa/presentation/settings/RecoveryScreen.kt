@@ -22,13 +22,26 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.scratch.pausa.core.design.PausaIcons
 import com.scratch.pausa.core.design.PausaSpacing
 import com.scratch.pausa.core.design.PausaTopBar
+import com.scratch.pausa.core.permissions.PermissionMonitor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private data class RecoveryPoint(
     val title: String,
@@ -60,6 +73,73 @@ private val yourControl = listOf(
         body = "Tap Close App, leave via Home or Recents, or turn off PAUSA Guard in Accessibility settings."
     )
 )
+
+/**
+ * Stateful wrapper that queries system permissions and battery state off the main thread
+ * and refreshes live when returning from Android Settings.
+ */
+@Composable
+fun RecoveryRoute(
+    permissionMonitor: PermissionMonitor,
+    onBack: () -> Unit
+) {
+    var guardStatus by remember {
+        mutableStateOf(
+            permissionMonitor.cachedSnapshot?.let { snapshot ->
+                when {
+                    snapshot.isProtectionReady -> "PAUSA Guard: Connected"
+                    snapshot.isAccessibilityEnabled -> "PAUSA Guard: Enabled, waiting to reconnect"
+                    else -> "PAUSA Guard: Off"
+                }
+            }.orEmpty()
+        )
+    }
+    var isBatteryRestricted by remember {
+        mutableStateOf(permissionMonitor.cachedBatteryRestricted ?: false)
+    }
+    var refreshTrigger by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(permissionMonitor, refreshTrigger) {
+        val (statusLabel, batteryRestricted) = withContext(Dispatchers.IO) {
+            val snapshot = permissionMonitor.getSnapshot()
+            val label = when {
+                snapshot.isProtectionReady -> "PAUSA Guard: Connected"
+                snapshot.isAccessibilityEnabled -> "PAUSA Guard: Enabled, waiting to reconnect"
+                else -> "PAUSA Guard: Off"
+            }
+            val restricted = !permissionMonitor.isIgnoringBatteryOptimizations()
+            Pair(label, restricted)
+        }
+        guardStatus = statusLabel
+        isBatteryRestricted = batteryRestricted
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        var wasPaused = false
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> wasPaused = true
+                Lifecycle.Event.ON_RESUME -> if (wasPaused) {
+                    wasPaused = false
+                    refreshTrigger += 1
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    RecoveryScreen(
+        guardStatusLabel = guardStatus,
+        isBatteryRestricted = isBatteryRestricted,
+        onOpenGuardSettings = { permissionMonitor.openAccessibilitySettings() },
+        onOpenBatterySettings = { permissionMonitor.openBatteryOptimizationSettings() },
+        onOpenAppInfo = { permissionMonitor.openAppDetailsSettings() },
+        onBack = onBack
+    )
+}
 
 /**
  * Clean, native-feeling Recovery screen aligned with Privacy's header,

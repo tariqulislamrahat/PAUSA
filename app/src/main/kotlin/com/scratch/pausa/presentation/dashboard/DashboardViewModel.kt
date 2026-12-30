@@ -1,8 +1,10 @@
 package com.scratch.pausa.presentation.dashboard
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scratch.pausa.accessibility.service.ServiceHealthMonitor
+import com.scratch.pausa.core.common.AppInfoHelper
 import com.scratch.pausa.core.common.DurationFormatter
 import com.scratch.pausa.core.permissions.PermissionMonitor
 import com.scratch.pausa.core.permissions.PermissionSnapshot
@@ -35,19 +37,54 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+/**
+ * Isolated per-second countdown state so timer ticks only recompose the countdown
+ * ring/text instead of the entire DashboardScreen.
+ */
+@Immutable
+data class DashboardTimerState(
+    val remainingMs: Long = 0L,
+    val progress: Float = 0f
+)
+
+private data class DashboardPrefSlice(
+    val defaultDurationMinutes: Int,
+    val protectionMode: ProtectionMode,
+    val appBlockConfigs: Map<String, AppBlockConfig>,
+    val hapticsEnabled: Boolean
+)
+
+private data class DashboardSessionMeta(
+    val activeSessionId: String?,
+    val isActive: Boolean,
+    val isStrictActive: Boolean,
+    val activeMode: ProtectionMode?,
+    val durationMinutes: Int?,
+    val endWallMs: Long?,
+    val protectedAppIds: Set<String>?,
+    val appBlockConfigs: Map<String, AppBlockConfig>?,
+    val showCompletionDialog: Boolean
+)
+
+@Immutable
 data class DashboardUiState(
     val protectionStatus: ProtectionStatus = ProtectionStatus(
         type = ProtectionStatusType.PERMISSION_REQUIRED,
         label = "Checking status",
         detail = "Checking Android permissions."
     ),
-    val sessionState: SessionRuntimeState = SessionRuntimeState(),
+    val isSessionActive: Boolean = false,
+    val isStrictActive: Boolean = false,
+    val activeSessionMode: ProtectionMode? = null,
+    val activeSessionEndWallMs: Long? = null,
+    val showCompletionDialog: Boolean = false,
     val selectedDurationMinutes: Int = SessionDurationPreset.THIRTY_MIN.minutes,
     val selectedMode: ProtectionMode = ProtectionMode.NORMAL,
     val appBlockConfigs: Map<String, AppBlockConfig> = AppCategoryLabels.defaultConfigMap(),
     val activePreset: QuickPreset? = null,
     val pausesThisSession: Int = 0,
     val selectedApps: List<InstalledAppInfo> = emptyList(),
+    val selectedAppIds: Set<String> = emptySet(),
     val permissions: PermissionSnapshot = PermissionSnapshot(
         isAccessibilityEnabled = false,
         isAccessibilityServiceConnected = false,
@@ -69,15 +106,28 @@ class DashboardViewModel @Inject constructor(
     private val permissionMonitor: PermissionMonitor,
     private val serviceHealthMonitor: ServiceHealthMonitor,
     private val discoverSupportedApps: DiscoverSupportedAppsUseCase,
-    private val computeProtectionStatus: ComputeProtectionStatusUseCase
+    private val computeProtectionStatus: ComputeProtectionStatusUseCase,
+    private val appInfoHelper: AppInfoHelper
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
-    private val refreshNonce = MutableStateFlow(0)
+    private val _timerState = MutableStateFlow(DashboardTimerState())
+    val timerState: StateFlow<DashboardTimerState> = _timerState.asStateFlow()
+
+    private val refreshSignal = MutableStateFlow(Pair(0, false))
+    private val isDashboardVisible = MutableStateFlow(true)
+    private var cachedAllApps: List<InstalledAppInfo>? = null
     private var cachedSelectedApps: List<InstalledAppInfo> = emptyList()
-    private var cachedPermissions: PermissionSnapshot = permissionMonitor.getSnapshot()
+    private var lastSystemRefreshKey: Pair<Boolean, Int>? = null
+    private var cachedPermissions: PermissionSnapshot = PermissionSnapshot(
+        isAccessibilityEnabled = false,
+        isAccessibilityServiceConnected = false,
+        areNotificationsGranted = false,
+        notificationsRequiredByOs = false
+    )
+    private var latestSessionState: SessionRuntimeState = sessionManager.state.value
 
     init {
         viewModelScope.launch { sessionManager.restoreAndEvaluate() }
@@ -87,41 +137,101 @@ class DashboardViewModel @Inject constructor(
                 settingsRepository.preferencesFlow.map { it.selectedAppIds }.distinctUntilChanged(),
                 sessionManager.state.map { it.activeSession?.protectedAppIds }.distinctUntilChanged(),
                 serviceHealthMonitor.healthState.map { it.isConnected }.distinctUntilChanged(),
-                refreshNonce
-            ) { prefIds, activeIds, _, _ ->
-                activeIds ?: prefIds
-            }.collect { appIds ->
-                val (perms, discovered) = withContext(Dispatchers.IO) {
-                    val p = permissionMonitor.getSnapshot()
-                    val apps = discoverSupportedApps(
-                        selectedAppIds = appIds,
-                        hasAccessibilityPermission = p.isProtectionReady
-                    ).filter { it.isSelected && it.isInstalled }
-                    Pair(p, apps)
+                refreshSignal
+            ) { prefIds, activeIds, isConnected, (nonce, forceRefresh) ->
+                Triple(activeIds ?: prefIds, Pair(isConnected, nonce), forceRefresh)
+            }.collect { (appIds, systemKey, forceRefresh) ->
+                val needsIoReload = cachedAllApps == null || forceRefresh || systemKey != lastSystemRefreshKey
+                val (perms, discovered) = if (needsIoReload) {
+                    val (p, all) = withContext(Dispatchers.IO) {
+                        appInfoHelper.warmSelfInfo()
+                        val permsSnapshot = permissionMonitor.getSnapshot()
+                        permissionMonitor.isIgnoringBatteryOptimizations()
+                        val list = discoverSupportedApps(
+                            selectedAppIds = appIds,
+                            hasAccessibilityPermission = permsSnapshot.isProtectionReady,
+                            forceRefresh = forceRefresh
+                        )
+                        Pair(permsSnapshot, list)
+                    }
+                    cachedAllApps = all
+                    lastSystemRefreshKey = systemKey
+                    Pair(p, all.filter { it.isSelected && it.isInstalled })
+                } else {
+                    // Pure in-memory filter on app-selection toggle (zero IPC while animating toggles)
+                    val remapped = cachedAllApps!!.map { info ->
+                        val nowSelected = info.app.id in appIds
+                        if (info.isSelected == nowSelected) info else info.copy(isSelected = nowSelected)
+                    }
+                    cachedAllApps = remapped
+                    Pair(cachedPermissions, remapped.filter { it.isSelected && it.isInstalled })
                 }
                 cachedPermissions = perms
                 cachedSelectedApps = discovered
+                val ids = discovered.map { it.app.id }.toSet()
                 _uiState.update { current ->
-                    current.copy(
-                        selectedApps = discovered,
+                    val nextApps = if (current.selectedApps == discovered) current.selectedApps else discovered
+                    val nextIds = if (current.selectedAppIds == ids) current.selectedAppIds else ids
+                    val nextStatus = computeProtectionStatus(
                         permissions = perms,
-                        systemStateLoaded = true,
-                        protectionStatus = computeProtectionStatus(
-                            permissions = perms,
-                            sessionState = current.sessionState,
-                            selectedInstalledApps = discovered
-                        ),
-                        inlineMessage = if (perms.isProtectionReady &&
-                            current.inlineMessage == PERMISSION_REQUIRED_MSG
-                        ) {
-                            null
-                        } else {
-                            current.inlineMessage
-                        }
+                        sessionState = latestSessionState,
+                        selectedInstalledApps = nextApps
                     )
+                    val nextMessage = if (perms.isProtectionReady &&
+                        current.inlineMessage == PERMISSION_REQUIRED_MSG
+                    ) {
+                        null
+                    } else {
+                        current.inlineMessage
+                    }
+                    if (current.selectedApps === nextApps &&
+                        current.selectedAppIds === nextIds &&
+                        current.permissions == perms &&
+                        current.systemStateLoaded &&
+                        current.protectionStatus == nextStatus &&
+                        current.inlineMessage == nextMessage
+                    ) {
+                        current
+                    } else {
+                        current.copy(
+                            selectedApps = nextApps,
+                            selectedAppIds = nextIds,
+                            permissions = perms,
+                            systemStateLoaded = true,
+                            protectionStatus = nextStatus,
+                            inlineMessage = nextMessage
+                        )
+                    }
                 }
             }
         }
+
+        val prefSliceFlow = settingsRepository.preferencesFlow
+            .map {
+                DashboardPrefSlice(
+                    defaultDurationMinutes = it.defaultDurationMinutes,
+                    protectionMode = it.protectionMode,
+                    appBlockConfigs = it.appBlockConfigs,
+                    hapticsEnabled = it.hapticsEnabled
+                )
+            }
+            .distinctUntilChanged()
+
+        val sessionMetaFlow = sessionManager.state
+            .map { s ->
+                DashboardSessionMeta(
+                    activeSessionId = s.activeSession?.id,
+                    isActive = s.isActive,
+                    isStrictActive = s.isStrictActive,
+                    activeMode = s.activeMode,
+                    durationMinutes = s.activeSession?.durationMinutes,
+                    endWallMs = s.activeSession?.endWallMs,
+                    protectedAppIds = s.activeSession?.protectedAppIds,
+                    appBlockConfigs = s.activeSession?.appBlockConfigs,
+                    showCompletionDialog = s.showCompletionDialog
+                )
+            }
+            .distinctUntilChanged()
 
         val healthSlice = serviceHealthMonitor.healthState
             .map { Pair(it.isConnected, it.pausesThisSession) }
@@ -129,63 +239,102 @@ class DashboardViewModel @Inject constructor(
 
         viewModelScope.launch {
             combine(
-                settingsRepository.preferencesFlow,
-                sessionManager.state,
+                prefSliceFlow,
+                sessionMetaFlow,
                 healthSlice
-            ) { prefs, sessionState, (_, pauses) ->
-                Triple(prefs, sessionState, pauses)
-            }.collect { (prefs, sessionState, pauses) ->
-                val status = computeProtectionStatus(
-                    permissions = cachedPermissions,
-                    sessionState = sessionState,
-                    selectedInstalledApps = cachedSelectedApps
-                )
-                val activeMode = sessionState.activeSession?.mode ?: prefs.protectionMode
+            ) { prefs, meta, (_, pauses) ->
+                Triple(prefs, meta, pauses)
+            }.collect { (prefs, meta, pauses) ->
+                latestSessionState = sessionManager.currentRuntimeSnapshot()
+                if (meta.isActive) {
+                    _timerState.value = DashboardTimerState(
+                        remainingMs = latestSessionState.remainingMs,
+                        progress = latestSessionState.progress
+                    )
+                } else {
+                    _timerState.value = DashboardTimerState()
+                }
+                val activeMode = meta.activeMode ?: prefs.protectionMode
                 _uiState.update { current ->
+                    val status = if (current.systemStateLoaded) {
+                        computeProtectionStatus(
+                            permissions = cachedPermissions,
+                            sessionState = latestSessionState,
+                            selectedInstalledApps = cachedSelectedApps
+                        )
+                    } else {
+                        current.protectionStatus
+                    }
                     current.copy(
                         protectionStatus = status,
-                        sessionState = sessionState,
-                        selectedDurationMinutes = if (sessionState.isActive) {
-                            sessionState.activeSession?.durationMinutes ?: prefs.defaultDurationMinutes
+                        isSessionActive = meta.isActive,
+                        isStrictActive = meta.isStrictActive,
+                        activeSessionMode = meta.activeMode,
+                        activeSessionEndWallMs = meta.endWallMs,
+                        showCompletionDialog = meta.showCompletionDialog,
+                        selectedDurationMinutes = if (meta.isActive) {
+                            meta.durationMinutes ?: prefs.defaultDurationMinutes
                         } else {
                             prefs.defaultDurationMinutes
                         },
                         selectedMode = activeMode,
-                        appBlockConfigs = sessionState.activeSession?.appBlockConfigs ?: prefs.appBlockConfigs,
+                        appBlockConfigs = meta.appBlockConfigs ?: prefs.appBlockConfigs,
                         pausesThisSession = pauses,
-                        permissions = cachedPermissions,
+                        permissions = if (current.systemStateLoaded) cachedPermissions else current.permissions,
                         hapticsEnabled = prefs.hapticsEnabled
                     )
                 }
             }
         }
 
-        // Tick ONLY while a session is active, aligned to exact second boundaries (0 idle wake-ups & 0 drift)
+        // Lock-free countdown updates strictly while Home is visible and a session is active.
         viewModelScope.launch {
-            sessionManager.state
-                .map { it.isActive }
+            combine(
+                sessionManager.state.map { it.isActive }.distinctUntilChanged(),
+                isDashboardVisible
+            ) { active, visible -> active && visible }
                 .distinctUntilChanged()
-                .collectLatest { active ->
-                    if (active) {
+                .collectLatest { shouldTick ->
+                    if (shouldTick) {
                         while (true) {
-                            val updated = sessionManager.evaluateTick()
-                            if (!updated.isActive) break
-                            delay(DurationFormatter.msUntilNextSecond(updated.remainingMs))
+                            val snap = sessionManager.currentRuntimeSnapshot()
+                            if (!snap.isActive) {
+                                sessionManager.evaluateTick()
+                                break
+                            }
+                            _timerState.value = DashboardTimerState(
+                                remainingMs = snap.remainingMs,
+                                progress = snap.progress
+                            )
+                            delay(DurationFormatter.msUntilNextSecond(snap.remainingMs))
                         }
                     }
                 }
         }
     }
 
-    fun refreshSystemState() {
+    fun setDashboardVisible(visible: Boolean) {
+        if (visible && !isDashboardVisible.value) {
+            val snap = sessionManager.currentRuntimeSnapshot()
+            if (snap.isActive) {
+                _timerState.value = DashboardTimerState(
+                    remainingMs = snap.remainingMs,
+                    progress = snap.progress
+                )
+            }
+        }
+        isDashboardVisible.value = visible
+    }
+
+    fun refreshSystemState(forceRefresh: Boolean = true) {
         viewModelScope.launch {
             sessionManager.restoreAndEvaluate()
-            refreshNonce.update { it + 1 }
+            refreshSignal.update { Pair(it.first + 1, forceRefresh) }
         }
     }
 
     fun selectMode(mode: ProtectionMode) {
-        if (_uiState.value.sessionState.isActive) return
+        if (_uiState.value.isSessionActive) return
         _uiState.update { it.copy(selectedMode = mode, inlineMessage = null) }
         viewModelScope.launch {
             settingsRepository.setProtectionMode(mode)
@@ -193,18 +342,30 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun applyPreset(preset: QuickPreset) {
-        if (_uiState.value.sessionState.isActive) return
+        if (_uiState.value.isSessionActive) return
         val currentMode = _uiState.value.selectedMode
-        _uiState.update { it.copy(activePreset = preset, inlineMessage = null) }
+        _uiState.update {
+            it.copy(
+                activePreset = preset,
+                selectedDurationMinutes = preset.durationMinutes,
+                inlineMessage = null
+            )
+        }
         viewModelScope.launch {
             settingsRepository.applyQuickPreset(preset, currentMode)
         }
     }
 
     fun selectDuration(minutes: Int) {
-        if (_uiState.value.sessionState.isActive) return
+        if (_uiState.value.isSessionActive) return
         if (!SessionDurationPreset.isValidDurationMinutes(minutes)) return
-        _uiState.update { it.copy(activePreset = null, inlineMessage = null) }
+        _uiState.update {
+            it.copy(
+                activePreset = null,
+                selectedDurationMinutes = minutes,
+                inlineMessage = null
+            )
+        }
         viewModelScope.launch {
             settingsRepository.setDefaultDurationMinutes(minutes)
         }
@@ -212,7 +373,7 @@ class DashboardViewModel @Inject constructor(
 
     fun requestStartSession(): Boolean {
         val state = _uiState.value
-        if (state.sessionState.isActive || state.isStarting) return true
+        if (state.isSessionActive || state.isStarting) return true
 
         val livePerms = permissionMonitor.getSnapshot()
         cachedPermissions = livePerms
@@ -223,7 +384,7 @@ class DashboardViewModel @Inject constructor(
                     systemStateLoaded = true,
                     protectionStatus = computeProtectionStatus(
                         permissions = livePerms,
-                        sessionState = current.sessionState,
+                        sessionState = latestSessionState,
                         selectedInstalledApps = cachedSelectedApps
                     ),
                     inlineMessage = PERMISSION_REQUIRED_MSG
@@ -253,7 +414,7 @@ class DashboardViewModel @Inject constructor(
 
     fun confirmStartSession() {
         val state = _uiState.value
-        if (state.sessionState.isActive || state.isStarting) {
+        if (state.isSessionActive || state.isStarting) {
             _uiState.update { it.copy(showStartConfirmation = false) }
             return
         }
@@ -263,7 +424,7 @@ class DashboardViewModel @Inject constructor(
 
     private fun startSessionNow() {
         val current = _uiState.value
-        if (current.isStarting || current.sessionState.isActive) return
+        if (current.isStarting || current.isSessionActive) return
         _uiState.update { it.copy(isStarting = true, inlineMessage = null) }
 
         viewModelScope.launch {
@@ -278,7 +439,7 @@ class DashboardViewModel @Inject constructor(
                             systemStateLoaded = true,
                             protectionStatus = computeProtectionStatus(
                                 permissions = livePerms,
-                                sessionState = s.sessionState,
+                                sessionState = latestSessionState,
                                 selectedInstalledApps = cachedSelectedApps
                             ),
                             inlineMessage = PERMISSION_REQUIRED_MSG
@@ -287,7 +448,7 @@ class DashboardViewModel @Inject constructor(
                     return@launch
                 }
 
-                val selectedIds = current.selectedApps.map { it.app.id }.toSet()
+                val selectedIds = current.selectedAppIds
                 when (
                     sessionManager.startSession(
                         durationMinutes = current.selectedDurationMinutes,
@@ -343,7 +504,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun openCustomDurationDialog() {
-        if (_uiState.value.sessionState.isActive) return
+        if (_uiState.value.isSessionActive) return
         _uiState.update { it.copy(showCustomDurationDialog = true) }
     }
 

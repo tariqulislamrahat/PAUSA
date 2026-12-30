@@ -1,6 +1,10 @@
 package com.scratch.pausa.presentation.dashboard
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -32,8 +36,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,9 +50,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +78,7 @@ import com.scratch.pausa.core.common.SupportedApp
 import com.scratch.pausa.core.design.ConfirmationDialog
 import com.scratch.pausa.core.design.FocusStatusCard
 import com.scratch.pausa.core.design.PausaIcons
+import com.scratch.pausa.core.design.PausaSelectableChip
 import com.scratch.pausa.core.design.PausaSpacing
 import com.scratch.pausa.core.design.ProtectionModeSwitcher
 import com.scratch.pausa.core.design.SessionCompletionDialog
@@ -86,6 +91,18 @@ import com.scratch.pausa.domain.model.SessionDurationPreset
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.StateFlow
+
+private val END_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
+private val DURATION_ROW_1 = listOf(
+    SessionDurationPreset.FIFTEEN_MIN,
+    SessionDurationPreset.THIRTY_MIN,
+    SessionDurationPreset.FORTY_FIVE_MIN
+)
+private val DURATION_ROW_2 = listOf(
+    SessionDurationPreset.ONE_HOUR,
+    SessionDurationPreset.TWO_HOURS
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -93,20 +110,44 @@ fun DashboardScreen(
     onOpenPermissions: () -> Unit,
     onOpenProtectedApps: () -> Unit,
     onOpenHistory: () -> Unit,
+    isTabActive: Boolean = true,
+    isTabActiveFlow: StateFlow<Boolean>? = null,
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val reducedMotion = rememberReducedMotion()
+
+    val latestIsTabActive by rememberUpdatedState(isTabActive)
+    LaunchedEffect(isTabActiveFlow, isTabActive) {
+        if (isTabActiveFlow != null) {
+            isTabActiveFlow.collect { active ->
+                val started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                viewModel.setDashboardVisible(active && started)
+            }
+        } else {
+            viewModel.setDashboardVisible(isTabActive)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         var wasPaused = false
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> wasPaused = true
-                Lifecycle.Event.ON_RESUME -> if (wasPaused) {
-                    wasPaused = false
-                    viewModel.refreshSystemState()
+                Lifecycle.Event.ON_PAUSE -> {
+                    wasPaused = true
+                    viewModel.setDashboardVisible(false)
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    val activeNow = isTabActiveFlow?.value ?: latestIsTabActive
+                    if (activeNow) {
+                        viewModel.setDashboardVisible(true)
+                    }
+                    if (wasPaused) {
+                        wasPaused = false
+                        viewModel.refreshSystemState(forceRefresh = true)
+                    }
                 }
                 else -> Unit
             }
@@ -115,14 +156,14 @@ fun DashboardScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val isActive = state.sessionState.isActive
-    val isStrictActive = state.sessionState.isStrictActive
-    val endTimeFormatted = remember(state.sessionState.activeSession?.endWallMs) {
-        val endMs = state.sessionState.activeSession?.endWallMs
+    val isActive = state.isSessionActive
+    val isStrictActive = state.isStrictActive
+    val endTimeFormatted = remember(state.activeSessionEndWallMs) {
+        val endMs = state.activeSessionEndWallMs
         if (endMs != null) {
             Instant.ofEpochMilli(endMs)
                 .atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("h:mm a"))
+                .format(END_TIME_FORMATTER)
         } else {
             ""
         }
@@ -167,8 +208,7 @@ fun DashboardScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = PausaSpacing.screenHorizontal)
-                .animateContentSize(animationSpec = tween(durationMillis = if (rememberReducedMotion()) 0 else 160)),
+                .padding(horizontal = PausaSpacing.screenHorizontal),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Column(
@@ -198,10 +238,16 @@ fun DashboardScreen(
             }
 
             // Show status banner only when permission/service needs user action
-            val needsAttention = state.protectionStatus.type == ProtectionStatusType.PERMISSION_REQUIRED ||
-                state.protectionStatus.type == ProtectionStatusType.SERVICE_UNAVAILABLE ||
-                state.protectionStatus.type == ProtectionStatusType.PARTIALLY_AVAILABLE
-            if (needsAttention) {
+            val needsAttention = state.systemStateLoaded && (
+                state.protectionStatus.type == ProtectionStatusType.PERMISSION_REQUIRED ||
+                    state.protectionStatus.type == ProtectionStatusType.SERVICE_UNAVAILABLE ||
+                    state.protectionStatus.type == ProtectionStatusType.PARTIALLY_AVAILABLE
+                )
+            AnimatedVisibility(
+                visible = needsAttention,
+                enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(150)) + expandVertically(tween(180)),
+                exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(tween(120)) + shrinkVertically(tween(150))
+            ) {
                 FocusStatusCard(
                     status = state.protectionStatus,
                     actionLabel = when (state.protectionStatus.type) {
@@ -221,11 +267,10 @@ fun DashboardScreen(
 
             if (isActive) {
                 ActiveCountdownSection(
-                    remainingMs = state.sessionState.remainingMs,
-                    progress = state.sessionState.progress,
+                    timerStateFlow = viewModel.timerState,
                     endTimeFormatted = endTimeFormatted,
                     blockedCount = state.pausesThisSession,
-                    modeLabel = (state.sessionState.activeMode ?: state.selectedMode).label
+                    modeLabel = (state.activeSessionMode ?: state.selectedMode).label
                 )
 
                 // Normal Mode allows cancelling anytime; Strict Mode provides zero cancel/pause/disable controls
@@ -284,30 +329,23 @@ fun DashboardScreen(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            QuickPreset.entries.forEach { preset ->
-                                FilterChip(
-                                    selected = state.activePreset == preset,
-                                    onClick = {
-                                        if (state.hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                        viewModel.applyPreset(preset)
-                                    },
-                                    label = { Text(preset.label, maxLines = 1) },
-                                    modifier = Modifier.height(38.dp),
-                                    shape = RoundedCornerShape(19.dp),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                )
-                            }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickPreset.entries.forEach { preset ->
+                            PausaSelectableChip(
+                                label = preset.label,
+                                selected = state.activePreset == preset,
+                                heightDp = 38,
+                                onClick = {
+                                    if (state.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    viewModel.applyPreset(preset)
+                                }
+                            )
                         }
                     }
                 }
@@ -320,108 +358,58 @@ fun DashboardScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     val isCustomSelected = SessionDurationPreset.fromMinutes(state.selectedDurationMinutes) == null
-                    val row1 = listOf(
-                        SessionDurationPreset.FIFTEEN_MIN,
-                        SessionDurationPreset.THIRTY_MIN,
-                        SessionDurationPreset.FORTY_FIVE_MIN
-                    )
-                    val row2 = listOf(
-                        SessionDurationPreset.ONE_HOUR,
-                        SessionDurationPreset.TWO_HOURS
-                    )
-                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                row1.forEach { preset ->
-                                    FilterChip(
-                                        selected = state.selectedDurationMinutes == preset.minutes,
-                                        onClick = {
-                                            if (state.hapticsEnabled) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            }
-                                            viewModel.selectDuration(preset.minutes)
-                                        },
-                                        label = {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(preset.shortLabel, maxLines = 1)
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(40.dp),
-                                        shape = RoundedCornerShape(20.dp),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    )
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                row2.forEach { preset ->
-                                    FilterChip(
-                                        selected = state.selectedDurationMinutes == preset.minutes,
-                                        onClick = {
-                                            if (state.hapticsEnabled) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            }
-                                            viewModel.selectDuration(preset.minutes)
-                                        },
-                                        label = {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(preset.shortLabel, maxLines = 1)
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(40.dp),
-                                        shape = RoundedCornerShape(20.dp),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    )
-                                }
-                                FilterChip(
-                                    selected = isCustomSelected,
-                                    onClick = { viewModel.openCustomDurationDialog() },
-                                    label = {
-                                        Box(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = if (isCustomSelected) {
-                                                    SessionDurationPreset.formatCompact(state.selectedDurationMinutes)
-                                                } else {
-                                                    "Custom"
-                                                },
-                                                maxLines = 1
-                                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            DURATION_ROW_1.forEach { preset ->
+                                PausaSelectableChip(
+                                    label = preset.shortLabel,
+                                    selected = state.selectedDurationMinutes == preset.minutes,
+                                    heightDp = 40,
+                                    fillTextWidth = true,
+                                    onClick = {
+                                        if (state.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
+                                        viewModel.selectDuration(preset.minutes)
                                     },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(40.dp),
-                                    shape = RoundedCornerShape(20.dp),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            DURATION_ROW_2.forEach { preset ->
+                                PausaSelectableChip(
+                                    label = preset.shortLabel,
+                                    selected = state.selectedDurationMinutes == preset.minutes,
+                                    heightDp = 40,
+                                    fillTextWidth = true,
+                                    onClick = {
+                                        if (state.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        viewModel.selectDuration(preset.minutes)
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            PausaSelectableChip(
+                                label = if (isCustomSelected) {
+                                    SessionDurationPreset.formatCompact(state.selectedDurationMinutes)
+                                } else {
+                                    "Custom"
+                                },
+                                selected = isCustomSelected,
+                                heightDp = 40,
+                                fillTextWidth = true,
+                                onClick = { viewModel.openCustomDurationDialog() },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -433,9 +421,7 @@ fun DashboardScreen(
             )
 
             // Compact Protected Apps overview: exactly 4 monochrome theme-matched icons in one centered row
-            val selectedIds = remember(state.selectedApps) {
-                state.selectedApps.map { it.app.id }.toSet()
-            }
+            val selectedIds = state.selectedAppIds
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -550,7 +536,7 @@ fun DashboardScreen(
         )
     }
 
-    if (state.sessionState.showCompletionDialog) {
+    if (state.showCompletionDialog) {
         SessionCompletionDialog(onDismiss = { viewModel.dismissCompletionDialog() })
     }
 
@@ -580,7 +566,7 @@ private fun StartGuardControl(
     val reducedMotion = rememberReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed && !isStarting) 0.975f else 1f,
         animationSpec = tween(durationMillis = if (reducedMotion) 0 else 90),
         label = "start_guard_press_scale"
@@ -621,8 +607,9 @@ private fun StartGuardControl(
                 .widthIn(min = 200.dp, max = 264.dp)
                 .height(50.dp)
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    val s = scaleState.value
+                    scaleX = s
+                    scaleY = s
                 }
         ) {
             if (isStarting) {
@@ -658,8 +645,7 @@ private fun StartGuardControl(
 
 @Composable
 private fun ActiveCountdownSection(
-    remainingMs: Long,
-    progress: Float,
+    timerStateFlow: StateFlow<DashboardTimerState>,
     endTimeFormatted: String,
     blockedCount: Int,
     modeLabel: String
@@ -681,42 +667,62 @@ private fun ActiveCountdownSection(
                 contentAlignment = Alignment.Center
             ) {
                 val ringSize = minOf(216.dp, maxWidth.coerceAtLeast(168.dp))
-                Box(
-                    modifier = Modifier.size(ringSize),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(
-                        progress = { progress.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 8.dp,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        strokeCap = StrokeCap.Round
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        SessionTimer(remainingMs = remainingMs)
-                        Text(
-                            text = "Ends at $endTimeFormatted",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                val innerWidthDp = (ringSize - 44.dp).value
+                ActiveCountdownRing(
+                    timerStateFlow = timerStateFlow,
+                    ringSize = ringSize,
+                    innerWidthDp = innerWidthDp,
+                    endTimeFormatted = endTimeFormatted
+                )
             }
             Text(
                 text = "$modeLabel · $blockedCount blocked",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActiveCountdownRing(
+    timerStateFlow: StateFlow<DashboardTimerState>,
+    ringSize: androidx.compose.ui.unit.Dp,
+    innerWidthDp: Float,
+    endTimeFormatted: String
+) {
+    val timerState by timerStateFlow.collectAsStateWithLifecycle()
+    Box(
+        modifier = Modifier.size(ringSize),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            progress = { timerState.progress.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.primary,
+            strokeWidth = 8.dp,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            strokeCap = StrokeCap.Round
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            SessionTimer(
+                remainingMs = timerState.remainingMs,
+                availableWidthDp = innerWidthDp
+            )
+            Text(
+                text = "Ends at $endTimeFormatted",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center
             )
         }
     }

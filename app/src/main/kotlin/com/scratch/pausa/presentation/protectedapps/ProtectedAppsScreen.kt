@@ -55,7 +55,7 @@ fun ProtectedAppsScreen(
                 Lifecycle.Event.ON_PAUSE -> wasPaused = true
                 Lifecycle.Event.ON_RESUME -> if (wasPaused) {
                     wasPaused = false
-                    viewModel.refresh()
+                    viewModel.refresh(forceRefresh = true)
                 }
                 else -> Unit
             }
@@ -100,7 +100,7 @@ fun ProtectedAppsScreen(
                         )
                     }
                 }
-            } else if (!state.hasAccessibilityPermission) {
+            } else if (state.isLoaded && !state.hasAccessibilityPermission) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -155,7 +155,7 @@ fun ProtectedAppsScreen(
                         targetLabel = subtitle,
                         statusLabel = if (!info.isInstalled) {
                             "Unavailable"
-                        } else if (!state.hasAccessibilityPermission) {
+                        } else if (state.isLoaded && !state.hasAccessibilityPermission) {
                             "Permission needed"
                         } else if (isStrict) {
                             "Strict app block"
@@ -167,6 +167,7 @@ fun ProtectedAppsScreen(
                             "Normal mode"
                         },
                         drawable = info.icon,
+                        imageBitmap = info.iconBitmap,
                         isInstalled = info.isInstalled,
                         isSelected = info.isSelected,
                         isLocked = state.isLocked || keepLastActiveApp,

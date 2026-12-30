@@ -41,10 +41,6 @@ import com.scratch.pausa.core.design.PausaSpacing
 import com.scratch.pausa.core.design.PausaTopBar
 import com.scratch.pausa.core.design.SectionHeading
 import com.scratch.pausa.domain.model.SessionDurationPreset
-import com.scratch.pausa.domain.model.SessionRecord
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun HistoryScreen(
@@ -74,7 +70,13 @@ fun HistoryScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        if (state.sessions.isEmpty() && state.insights.totalBlockedEvents == 0) {
+        if (!state.isLoaded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            )
+        } else if (state.sessions.isEmpty() && state.insights.totalBlockedEvents == 0) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -117,7 +119,7 @@ fun HistoryScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                item {
+                item(key = "summary_header", contentType = "summary") {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -161,7 +163,11 @@ fun HistoryScreen(
                     SectionHeading("Sessions")
                 }
 
-                itemsIndexed(state.sessions, key = { _, item -> item.id }) { index, record ->
+                itemsIndexed(
+                    items = state.sessions,
+                    key = { _, item -> item.id },
+                    contentType = { _, _ -> "history_row" }
+                ) { index, record ->
                     HistoryRow(record = record)
                     if (index < state.sessions.lastIndex) {
                         HorizontalDivider(
@@ -170,7 +176,9 @@ fun HistoryScreen(
                         )
                     }
                 }
-                item { Spacer(modifier = Modifier.height(24.dp)) }
+                item(key = "bottom_spacer", contentType = "spacer") {
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
             }
         }
     }
@@ -212,19 +220,7 @@ private fun InsightMetric(
 }
 
 @Composable
-private fun HistoryRow(record: SessionRecord) {
-    val zone = ZoneId.systemDefault()
-    val startDateTime = Instant.ofEpochMilli(record.startWallMs).atZone(zone)
-    val dateText = startDateTime.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
-    val timeText = startDateTime.format(DateTimeFormatter.ofPattern("h:mm a"))
-    val durationText = SessionDurationPreset.formatMinutes(record.durationMinutes)
-    val statusLabel = when {
-        record.completedNaturally -> "Completed"
-        record.status == "ACTIVE" -> "Active"
-        record.status == "CANCELLED" -> "Cancelled"
-        else -> record.status.lowercase().replaceFirstChar { it.uppercase() }
-    }
-
+private fun HistoryRow(record: HistoryRowUi) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -234,12 +230,12 @@ private fun HistoryRow(record: SessionRecord) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = dateText,
+                text = record.dateText,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "$timeText · $durationText",
+                text = record.subtitleText,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -253,7 +249,7 @@ private fun HistoryRow(record: SessionRecord) {
             }
         ) {
             Text(
-                text = statusLabel,
+                text = record.statusLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (record.completedNaturally) {
                     MaterialTheme.colorScheme.onPrimaryContainer

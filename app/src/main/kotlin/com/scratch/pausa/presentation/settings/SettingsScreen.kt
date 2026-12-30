@@ -53,8 +53,16 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
+        var wasPaused = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> wasPaused = true
+                Lifecycle.Event.ON_RESUME -> if (wasPaused) {
+                    wasPaused = false
+                    viewModel.refresh()
+                }
+                else -> Unit
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -64,6 +72,7 @@ fun SettingsScreen(
 
     val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val guardSubtitle = when {
+        !state.isPermissionsLoaded -> "Checking status…"
         state.isAccessibilityEnabled && state.isServiceConnected -> "PAUSA Guard connected"
         state.isAccessibilityEnabled -> "Waiting to connect"
         else -> "Enable PAUSA Guard"
@@ -81,8 +90,8 @@ fun SettingsScreen(
             PausaGroupedCard {
                 SettingsItem(
                     title = "Theme",
-                    subtitle = state.preferences.themeMode.label,
-                    icon = when (state.preferences.themeMode) {
+                    subtitle = state.themeMode.label,
+                    icon = when (state.themeMode) {
                         ThemeMode.SYSTEM -> PausaIcons.BrightnessAuto
                         ThemeMode.LIGHT -> PausaIcons.LightMode
                         ThemeMode.DARK -> PausaIcons.DarkMode
@@ -97,13 +106,13 @@ fun SettingsScreen(
                     enabled = dynamicSupported,
                     trailing = {
                         Switch(
-                            checked = dynamicSupported && state.preferences.dynamicColorEnabled,
+                            checked = dynamicSupported && state.dynamicColorEnabled,
                             onCheckedChange = viewModel::setDynamicColorEnabled,
                             enabled = dynamicSupported
                         )
                     },
                     onClick = if (dynamicSupported) {
-                        { viewModel.setDynamicColorEnabled(!state.preferences.dynamicColorEnabled) }
+                        { viewModel.setDynamicColorEnabled(!state.dynamicColorEnabled) }
                     } else null
                 )
             }
@@ -112,7 +121,7 @@ fun SettingsScreen(
             PausaGroupedCard {
                 SettingsItem(
                     title = "Protected",
-                    subtitle = "${state.preferences.selectedAppIds.size} selected",
+                    subtitle = "${state.selectedAppCount} selected",
                     icon = PausaIcons.Shield,
                     onClick = onOpenProtectedApps
                 )
@@ -132,11 +141,11 @@ fun SettingsScreen(
                     icon = PausaIcons.Vibration,
                     trailing = {
                         Switch(
-                            checked = state.preferences.hapticsEnabled,
+                            checked = state.hapticsEnabled,
                             onCheckedChange = viewModel::setHapticsEnabled
                         )
                     },
-                    onClick = { viewModel.setHapticsEnabled(!state.preferences.hapticsEnabled) }
+                    onClick = { viewModel.setHapticsEnabled(!state.hapticsEnabled) }
                 )
             }
 
@@ -169,7 +178,7 @@ fun SettingsScreen(
         SimpleRadioDialog(
             title = "Theme",
             items = ThemeMode.entries,
-            selected = state.preferences.themeMode,
+            selected = state.themeMode,
             label = { it.label },
             onSelect = { viewModel.setThemeMode(it); showThemeDialog = false },
             onDismiss = { showThemeDialog = false }
