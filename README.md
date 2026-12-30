@@ -9,7 +9,6 @@ Make Time Intentional.
 
 ![PAUSA promotional preview](assets/pausa-preview.gif)
 
-[Watch full 1080p video with sound](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/PAUSA_PROMOTIONAL_VIDEO.mp4)
 
 ## Download
 
