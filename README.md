@@ -153,4 +153,4 @@ Bug reports, device-specific detection findings, and pull requests are welcome. 
 
 PAUSA is open-source software licensed under the [MIT License](LICENSE).
 
-SCRATCH
+BY SCRATCH
