@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PAUSA</string>
+    <string name="app_tagline">Make Time Intentional</string>
+    <string name="studio_credit">SCRATCH</string>
+
+    <string name="accessibility_service_label">PAUSA Guard</string>
+    <string name="accessibility_service_description">PAUSA checks selected social apps during an active session to block Feed or Reels in Normal mode, or entire apps in Strict mode. Works locally on your device with no internet permission.</string>
+
+    <string name="notification_channel_session_name">Focus sessions</string>
+    <string name="notification_channel_session_desc">Alerts when a focus session completes.</string>
+    <string name="notification_channel_monitor_name">Active session</string>
+    <string name="notification_channel_monitor_desc">Keeps protection running reliably in the background.</string>
+    <string name="notification_session_completed_title">Session completed.</string>
+    <string name="notification_session_completed_body">You made time for what matters.</string>
+
+    <string name="overlay_title">Not this time.</string>
+    <string name="overlay_subtitle">This section is paused during your session.</string>
+    <string name="overlay_close_app">Close App</string>
+    <string name="overlay_open_pausa">Open PAUSA</string>
+    <string name="overlay_shield_content_description">PAUSA shield</string>
+</resources>

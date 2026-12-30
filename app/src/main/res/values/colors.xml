@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pausa_primary">#536F57</color>
+    <color name="pausa_background">#F4F6F0</color>
+    <color name="pausa_surface_container">#EEF1E9</color>
+    <color name="pausa_text_primary">#27352B</color>
+    <color name="pausa_text_secondary">#68756A</color>
+</resources>

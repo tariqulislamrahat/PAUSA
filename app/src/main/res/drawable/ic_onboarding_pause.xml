@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Onboarding icon 2: Clean, bold PAUSA II pause bars (zero nested borders, 48x48 uniform grid) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M16.5,8.5A4.5,4.5 0,0 1,21 13v22a4.5,4.5 0,0 1,-9 0V13a4.5,4.5 0,0 1,4.5 -4.5z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M31.5,8.5A4.5,4.5 0,0 1,36 13v22a4.5,4.5 0,0 1,-9 0V13a4.5,4.5 0,0 1,4.5 -4.5z" />
+</vector>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    - Omits android:packageNames so leaving a social app hides overlays immediately.
+    - Subscribes to typeViewClicked (Layer 1 immediate Reels/Shorts entry detection) alongside
+      typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged (Layer 2 destination detection).
+    - Keeps notificationTimeout="25" for snappy foreground detection while Kotlin throttles content changes.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewClicked|typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canPerformGestures="false"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accessibility_service_description"
+    android:notificationTimeout="25"
+    android:settingsActivity="com.scratch.pausa.MainActivity" />

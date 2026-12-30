@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    PAUSA Blocking Popup (v7.0):
+    Calm companion intervention featuring the redesigned PAUSA robot-face emblem (II pause eyes),
+    large tabular countdown, live hairline progress bar, completion time, respectful copy,
+    and bottom thumb-zone actions. Zero clutter, zero aggressive chrome.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pausa_overlay_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/pausa_background"
+    android:clickable="true"
+    android:focusable="true"
+    android:importantForAccessibility="yes">
+
+    <LinearLayout
+        android:id="@+id/pausa_overlay_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="28dp"
+        android:paddingTop="24dp"
+        android:paddingEnd="28dp"
+        android:paddingBottom="28dp">
+
+        <!-- Quiet context eyebrow -->
+        <TextView
+            android:id="@+id/pausa_overlay_context"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/overlay_brand_pill"
+            android:fontFamily="@font/dm_sans_medium"
+            android:letterSpacing="0.02"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:text="PAUSA"
+            android:textColor="@color/pausa_text_secondary"
+            android:textSize="12.5sp" />
+
+        <!-- Calm center hero: robot companion + time + respectful message -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:contentDescription="@string/overlay_shield_content_description"
+                android:src="@drawable/ic_pausa_shield" />
+
+            <TextView
+                android:id="@+id/pausa_overlay_remaining"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:autoSizeMaxTextSize="54sp"
+                android:autoSizeMinTextSize="26sp"
+                android:autoSizeStepGranularity="2sp"
+                android:autoSizeTextType="uniform"
+                android:fontFamily="@font/dm_sans_medium"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:text="00:00"
+                android:textColor="@color/pausa_text_primary"
+                android:textSize="54sp"
+                android:visibility="gone" />
+
+            <ProgressBar
+                android:id="@+id/pausa_overlay_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="164dp"
+                android:layout_height="4dp"
+                android:layout_marginTop="14dp"
+                android:max="1000"
+                android:progress="0"
+                android:progressDrawable="@drawable/overlay_progress_track"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/pausa_overlay_ends_at"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:fontFamily="@font/dm_sans_regular"
+                android:textColor="@color/pausa_text_secondary"
+                android:textSize="12.5sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/pausa_overlay_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="30dp"
+                android:fontFamily="@font/dm_sans_medium"
+                android:gravity="center"
+                android:letterSpacing="-0.02"
+                android:text="@string/overlay_title"
+                android:textColor="@color/pausa_text_primary"
+                android:textSize="22sp" />
+
+            <TextView
+                android:id="@+id/pausa_overlay_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="@font/dm_sans_regular"
+                android:gravity="center"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/overlay_subtitle"
+                android:textColor="@color/pausa_text_secondary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Bottom ergonomic thumb-zone action dock -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/pausa_overlay_exit_app"
+                android:layout_width="244dp"
+                android:layout_height="48dp"
+                android:background="@drawable/overlay_button_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/dm_sans_medium"
+                android:gravity="center"
+                android:text="@string/overlay_close_app"
+                android:textColor="#FFFFFF"
+                android:textSize="14.5sp" />
+
+            <TextView
+                android:id="@+id/pausa_overlay_open_pausa"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginTop="6dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/dm_sans_medium"
+                android:gravity="center"
+                android:minWidth="144dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:text="@string/overlay_open_pausa"
+                android:textColor="@color/pausa_primary"
+                android:textSize="13.5sp" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</FrameLayout>

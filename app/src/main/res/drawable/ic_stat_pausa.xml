@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crisp 24dp notification status icon matching the PAUSA robot head + II pause-bar eyes -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M1.6,9.8h1.5v4.4H1.6a1,1 0,0 1,-1 -1v-2.4a1,1 0,0 1,1 -1z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20.9,9.8h1.5a1,1 0,0 1,1 1v2.4a1,1 0,0 1,-1 1h-1.5v-4.4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M8.5,4.5h7A6,6 0,0 1,21.5 10.5v3a6,6 0,0 1,-6 6h-7a6,6 0,0 1,-6 -6v-3a6,6 0,0 1,6 -6zM8.6,8.7a1.5,1.5 0,0 0,-1.5 1.5v3.6a1.5,1.5 0,0 0,3 0v-3.6A1.5,1.5 0,0 0,8.6 8.7zM15.4,8.7a1.5,1.5 0,0 0,-1.5 1.5v3.6a1.5,1.5 0,0 0,3 0v-3.6A1.5,1.5 0,0 0,15.4 8.7z" />
+</vector>

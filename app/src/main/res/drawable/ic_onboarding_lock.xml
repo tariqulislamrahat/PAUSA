@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Onboarding icon 3: Harmonized commitment padlock (rounded body + balanced U-shackle + capsule keyhole, 48x48 grid) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Balanced U-shackle matching stroke/radius harmony -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M16.2,21.5v-5.3a7.8,7.8 0,0 1,15.6 0v5.3"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.6" />
+    <!-- Solid rounded padlock body with clean pill-bar keyhole echoing PAUSA geometry -->
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M16,20.5h16a6.5,6.5 0,0 1,6.5 6.5v6.5a6.5,6.5 0,0 1,-6.5 6.5H16a6.5,6.5 0,0 1,-6.5 -6.5V27A6.5,6.5 0,0 1,16 20.5zM24,26.2a2.2,2.2 0,0 0,-2.2 2.2v3.9a2.2,2.2 0,0 0,4.4 0v-3.9A2.2,2.2 0,0 0,24 26.2z" />
+</vector>
