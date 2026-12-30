@@ -17,6 +17,7 @@ PAUSA is a local-only Android digital wellbeing application designed to block en
 - **Version:** `7.3.0` (`versionCode 27`)
 - **Platform:** Android 8.0+ (`minSdk 26`, `targetSdk 36`, `compileSdk 36`)
 - **Stack:** Kotlin, Jetpack Compose, Material 3, Hilt, Room, DataStore, WorkManager
+- **License:** [MIT](LICENSE)
 
 ## Features
 
@@ -118,5 +119,9 @@ adb logcat -s PAUSA_DETECTOR
 - [Recovery](docs/RECOVERY.md)
 - [Release Signing](docs/RELEASE_SIGNING.md)
 - [Testing Report](docs/TESTING_REPORT.md)
+
+## License
+
+PAUSA is open-source software licensed under the [MIT License](LICENSE).
 
 SCRATCH
