@@ -2,71 +2,85 @@
 
 Make Time Intentional.
 
-## Download APK
+![Version](https://img.shields.io/badge/version-7.3.0-536F57?style=flat-square)
+![Platform](https://img.shields.io/badge/Android-8.0%2B-536F57?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-536F57?style=flat-square)
+![Network](https://img.shields.io/badge/network-offline%20only-536F57?style=flat-square)
 
-- **Latest Release (`v7.3.0`):** [pausa.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/pausa-v7.3.0.apk)
-- **Release Page:** [github.com/tariqulislamrahat/PAUSA/releases/tag/v7.3.0](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.3.0)
-- **Size:** `13.69 MB` (`14,359,234` bytes)
-- **SHA-256:** `0CB9CD479DC1704C43440FB8681AE462EE10832207BDECFC497E4FF31ACDE4C9`
-- **Build Type:** Installable APK signed with APK Signature Scheme v2 (debug keystore; for production release signing, see [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md))
-- **Android 13+ note:** If the Accessibility toggle is restricted after sideloading, open **App info -> More (three dots) -> Allow restricted settings**, then enable **PAUSA Guard** in Accessibility settings.
+## Download
 
-PAUSA is a local-only Android digital wellbeing application designed to block endless scrolling inside selected social media apps while keeping useful features accessible. It follows a calm, Google Pixel-inspired Material 3 design system with zero accounts, zero ads, zero tracking, and no `INTERNET` permission.
+| Item | Details |
+| --- | --- |
+| **Latest APK (`v7.3.0`)** | [pausa.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/pausa-v7.3.0.apk) |
+| **Release Page** | [v7.3.0 Release Notes](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.3.0) |
+| **Package ID** | `com.scratch.pausa` (`versionCode 27`) |
+| **File Size** | `13.69 MB` (`14,359,234` bytes) |
+| **SHA-256** | `0CB9CD479DC1704C43440FB8681AE462EE10832207BDECFC497E4FF31ACDE4C9` |
+| **Signing** | APK Signature Scheme v2 (debug keystore; see [Release Signing](docs/RELEASE_SIGNING.md) for production keys) |
 
-- **Package ID:** `com.scratch.pausa`
-- **Version:** `7.3.0` (`versionCode 27`)
-- **Platform:** Android 8.0+ (`minSdk 26`, `targetSdk 36`, `compileSdk 36`)
-- **Stack:** Kotlin, Jetpack Compose, Material 3, Hilt, Room, DataStore, WorkManager
-- **License:** [MIT](LICENSE)
+> **Android 13+ sideloading:** If the Accessibility toggle is restricted after installing the APK, open **App info -> More (three dots) -> Allow restricted settings**, then enable **PAUSA Guard** in Accessibility settings.
 
-## Features
+---
 
-- **Normal Mode:** Choose **Reels** only (`Shorts` on YouTube, `For You` on TikTok) to keep the rest of the app accessible while blocking short-form feeds across entry paths, or select **Feed** to automatically include Reels and block the entire app strictly while the session is active. Active sessions can be cancelled anytime via Cancel Guard.
-- **Strict Mode:** Blocks selected apps completely for the chosen duration with no category exceptions and no in-app cancel button. State persists across app closure and device restart.
-- **Dual-Layer Detection:** Combines immediate navigation-control click matching (Layer 1) with destination-level accessibility tree classification (Layer 2) so alternative routes into Reels or Shorts are caught without blocking ordinary videos, messages, search, or profiles.
-- **Interactive Blocking Popup:** Displays a calm full-screen overlay with live remaining time, progress bar, end time, **Close App** (pauses cooperative media and returns Home without force-stopping), and **Open PAUSA**.
-- **Long-Duration Monotonic Timer:** Anchored to Android's monotonic elapsed clock within the same boot cycle (and persisted wall-clock end across reboots), with second-boundary tick alignment and adaptive single-line formatting from `05:30` to `100:00:00+`.
-- **Presets & Custom Duration:** Quick presets (`Study`, `Work`, `Reading`, `Sleep`), fixed durations (`15m`, `30m`, `45m`, `1h`, `2h`), and a stepped custom slider from `5 minutes` to `8 hours`.
-- **Local History & Insights:** Tracks completed sessions and block counts locally in Room, with a one-tap clear action.
-- **Cross-Device Reliability:** Foreground monitor service during active sessions, OEM transient overlay handling, display-metrics refresh on configuration changes, API 26-32 node recycling, truthful Guard status on Home and Recovery, and battery-optimization recovery guidance.
-- **Theme Support:** Material You dynamic color with sage-green fallback across System, Light, and Dark themes.
+PAUSA is an open-source, offline-only Android digital wellbeing app that stops endless scrolling on selected social media apps while keeping useful features accessible. Built with a calm, Google Pixel-inspired Material 3 interface, it requires no account, shows no ads, collects no analytics, and declares no `INTERNET` permission.
+
+## How Blocking Works
+
+| Mode / Selection | Behavior | Cancellable During Session |
+| --- | --- | --- |
+| **Normal - Reels only** | Leaves the app open and usable (messages, search, profiles, regular videos); blocks Reels, Shorts, or For You across entry paths. | Yes (Cancel Guard) |
+| **Normal - Feed selected** | Automatically includes and locks Reels ON, blocking the entire app strictly on open or resume. | Yes (Cancel Guard) |
+| **Strict Mode** | Blocks every selected app completely for the chosen duration with no per-section exceptions. | No |
+
+When a restricted screen or app is triggered, PAUSA displays a calm full-screen overlay with the live remaining countdown, progress bar, end time, **Close App** (pauses cooperative media and returns Home without force-stopping), and **Open PAUSA**.
+
+## Key Features
+
+- **Dual-Layer Detection:** Pairs instant navigation-control click matching (Layer 1) with destination-level accessibility tree classification (Layer 2) so alternative routes into Reels or Shorts are caught without interfering with ordinary videos or direct messages.
+- **Monotonic Long-Duration Timer:** Anchors countdowns to Android's `elapsedRealtime()` within each boot cycle (reconciling against persisted `endWallMs` across reboots), with second-boundary alignment and adaptive single-line display from `05:30` to `100:00:00+`.
+- **Presets and Custom Slider:** Quick presets (`Study`, `Work`, `Reading`, `Sleep`), fixed durations (`15m`, `30m`, `45m`, `1h`, `2h`), and a stepped custom range from `5 minutes` to `8 hours`.
+- **Local History and Insights:** Stores completed sessions and real block counts strictly on-device in Room, with one-tap clearing.
+- **Cross-Device Reliability:** Handles OEM transient overlays, refreshes display metrics on configuration changes, recycles nodes on API 26-32, pauses work on screen-off, and reports truthful service health with battery-optimization recovery links.
+- **Material You Design:** Dynamic color on Android 12+ with a sage-green fallback across System, Light, and Dark themes.
 
 ## Supported Apps
 
-| App | Package Name(s) | Configurable Categories (Normal Mode) |
-| --- | --- | --- |
-| Instagram | `com.instagram.android` | Feed, Reels |
-| Facebook | `com.facebook.katana` | Feed, Reels |
-| YouTube | `com.google.android.youtube` | Feed, Shorts |
-| TikTok | `com.zhiliaoapp.musically`, `com.ss.android.ugc.trill` | Following (Feed), For You |
+| App | Package Name(s) | Reels-Only Target | Feed Selected |
+| --- | --- | --- | --- |
+| Instagram | `com.instagram.android` | Reels | Full app blocked (Feed + Reels) |
+| Facebook | `com.facebook.katana` | Reels | Full app blocked (Feed + Reels) |
+| YouTube | `com.google.android.youtube` | Shorts | Full app blocked (Feed + Shorts) |
+| TikTok | `com.zhiliaoapp.musically`, `com.ss.android.ugc.trill` | For You | Full app blocked (Following + For You) |
 
 ## Privacy and Security
 
-- **No network access:** The manifest declares no `INTERNET` permission.
-- **No cloud backup:** `android:allowBackup="false"` with all domains excluded in `backup_rules.xml` and `data_extraction_rules.xml`.
-- **Minimal permissions:** Uses `BIND_ACCESSIBILITY_SERVICE` (user-enabled PAUSA Guard), `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, and `POST_NOTIFICATIONS`. Declares no `INTERNET`, `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, or `KILL_BACKGROUND_PROCESSES`.
-- **Content-free inspection:** Accessibility snapshots discard arbitrary user text and store only generic UI chrome matches, resource IDs, class names, and geometry ratios in memory.
-- **Debug-only logging:** Technical detector logs (`PAUSA_DETECTOR`) are gated behind `BuildConfig.DEBUG` and contain no user messages, captions, or passwords.
-- **Hardened components:** All `PendingIntent` instances use `FLAG_IMMUTABLE`, all runtime receivers use `RECEIVER_NOT_EXPORTED`, all Room queries are parameterized, and `PausaMonitorService` and `BootReceiver` are not exported.
+- **Offline by manifest:** Declares no `INTERNET` permission. Android enforces network isolation.
+- **No cloud backup:** Sets `android:allowBackup="false"` and excludes all domains in `backup_rules.xml` and `data_extraction_rules.xml`.
+- **Minimal permissions:** Uses only `BIND_ACCESSIBILITY_SERVICE` (user-enabled PAUSA Guard), `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, and optional `POST_NOTIFICATIONS`. Declares no `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, or `KILL_BACKGROUND_PROCESSES`.
+- **Content-free inspection:** Accessibility snapshots immediately discard arbitrary text (messages, captions, usernames, passwords) and inspect only allowlisted chrome labels, resource IDs, class names, selection states, and geometry ratios in memory.
+- **Hardened components:** Immutable `PendingIntent` flags, `RECEIVER_NOT_EXPORTED` runtime receivers, parameterized Room queries, and non-exported `PausaMonitorService` and `BootReceiver`.
+- **Debug-only logging:** Technical `PAUSA_DETECTOR` logs are gated behind `BuildConfig.DEBUG`.
 
-## Project Structure
+See [docs/PRIVACY.md](docs/PRIVACY.md) for the full breakdown.
 
-```text
-app/src/main/kotlin/com/scratch/pausa/
-  accessibility/    AccessibilityService, dual-layer detectors, overlay manager, media pause helper
-  core/             Theme, typography, icons, permissions, duration formatter, app metadata cache
-  data/             Room database, DAOs, DataStore preferences, repositories
-  di/               Hilt modules
-  domain/           Models and use cases
-  presentation/     Splash, Onboarding, Home, Protected Apps, History, Settings, Privacy, Recovery
-  session/          Monotonic session manager, persistence model, notifications
-  system/           Foreground monitor service, boot receiver, WorkManager expiry reconciliation
-docs/               Architecture, privacy, recovery, release signing, and testing documentation
+## Installation
+
+### Direct APK
+
+1. Download [pausa.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/pausa-v7.3.0.apk) on your Android device and open it to install.
+2. On Android 13+, open **App info -> More (three dots) -> Allow restricted settings** if the Accessibility toggle is blocked.
+3. Launch **PAUSA**, complete onboarding, and enable **PAUSA Guard** in Accessibility settings.
+
+### ADB (USB or Wireless Debugging)
+
+```powershell
+adb devices -l
+adb install -r pausa.apk
 ```
 
-## Build and Verification
+## Build from Source
 
-Requirements: JDK 17, Android SDK 36, and Gradle Wrapper (included).
+**Requirements:** JDK 17, Android SDK 36 (`minSdk 26`, `targetSdk 36`), and the included Gradle Wrapper.
 
 ```powershell
 # Windows
@@ -78,39 +92,43 @@ Requirements: JDK 17, Android SDK 36, and Gradle Wrapper (included).
 ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
 ```
 
-Outputs:
+**Outputs:**
 - Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
 - R8-minified release APK (unsigned): `app/build/outputs/apk/release/app-release-unsigned.apk`
 
 For signing a production release APK, see [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md).
 
-## Installation
-
-### USB (ADB)
-
-```powershell
-adb devices -l
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-### Direct APK Installation
-
-1. Transfer the APK to your Android device and open it from your file manager.
-2. On Android 13+, if the Accessibility toggle is restricted after sideloading, open **App info -> More (three dots) -> Allow restricted settings**, then enable **PAUSA Guard** in Accessibility settings.
-
-## Developer Detection Logging (Debug Builds Only)
+**Debug detector logs (debug builds only):**
 
 ```powershell
 adb logcat -s PAUSA_DETECTOR
 ```
 
-## Verification Status and Limitations
+## Project Layout
+
+```text
+app/src/main/kotlin/com/scratch/pausa/
+  accessibility/    PausaAccessibilityService, dual-layer detectors, overlay, media pause helper
+  core/             Theme, typography, icons, permissions, DurationFormatter, metadata cache
+  data/             Room database, DAOs, DataStore preferences, repositories
+  di/               Hilt modules
+  domain/           Models and use cases
+  presentation/     Splash, Onboarding, Home, Protected Apps, History, Settings, Privacy, Recovery
+  session/          Monotonic SessionManager, persistence model, notifications
+  system/           PausaMonitorService, BootReceiver, WorkManager expiry reconciliation
+app/src/test/       Unit tests for detectors, window policy, timer, status, and session logic
+docs/               Architecture, privacy, recovery, release signing, and testing documentation
+```
+
+## Verification and Limitations
 
 - **Unit tests:** 43/43 passed across detection, navigation matching, window policy, duration formatting, protection status, and session management.
 - **Lint:** 0 fatal, 0 errors.
 - **Release build:** R8 minification and resource shrinking succeed (`1.66 MB` unsigned APK).
-- **Platform limitations:** Standard third-party Android apps cannot hide the system Accessibility shortcut toggle or prevent the device owner from revoking permissions, force-stopping, or uninstalling the app.
-- **Hardware testing:** Verified `v7.2.6` live on Infinix Hot 20S (Android 12, Facebook `591.1.0.61.56`) for `PAUSA Guard` binding, zero `ForegroundServiceDidNotStartInTimeException` crashes, Facebook Home Feed vs Reels tab separation, and Feed-suggestion `ImmersiveActivity` Reels blocking; `v7.3.0` full-app Feed blocking verified by unit tests and install checks (other OEMs/API levels remain pending; see [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md)).
+- **Hardware testing:** Verified `v7.2.6` live on Infinix Hot 20S (Android 12, Facebook `591.1.0.61.56`) for `PAUSA Guard` binding, Facebook Home Feed vs Reels tab separation, and Feed-suggestion `ImmersiveActivity` Reels blocking. `v7.3.0` was built, unit tested, and installed on the same device with zero post-install crashes. Live testing on other OEMs (Samsung, Xiaomi, Oppo, Vivo, Pixel) and full live passes on Instagram, YouTube, and TikTok remain pending.
+- **Platform limitations:** Standard third-party Android apps cannot hide the system Accessibility shortcut toggle or stop the device owner from revoking permissions, force-stopping, or uninstalling the app.
+
+See [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md) for the full verification matrix.
 
 ## Documentation
 
@@ -119,6 +137,10 @@ adb logcat -s PAUSA_DETECTOR
 - [Recovery](docs/RECOVERY.md)
 - [Release Signing](docs/RELEASE_SIGNING.md)
 - [Testing Report](docs/TESTING_REPORT.md)
+
+## Contributing
+
+Bug reports, device-specific detection findings, and pull requests are welcome. Open an issue at [github.com/tariqulislamrahat/PAUSA/issues](https://github.com/tariqulislamrahat/PAUSA/issues) with your Android version, device model, and target app version when reporting blocking issues.
 
 ## License
 
