@@ -2,6 +2,15 @@
 
 Make Time Intentional.
 
+## Download APK
+
+- **Latest Release (`v7.3.0`):** [Download pausa-v7.3.0.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.3.0/pausa-v7.3.0.apk)
+- **Release Page:** [github.com/tariqulislamrahat/PAUSA/releases/tag/v7.3.0](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.3.0)
+- **Size:** `13.69 MB` (`14,359,234` bytes)
+- **SHA-256:** `0CB9CD479DC1704C43440FB8681AE462EE10832207BDECFC497E4FF31ACDE4C9`
+- **Build Type:** Installable APK signed with APK Signature Scheme v2 (debug keystore; for production release signing, see [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md))
+- **Android 13+ note:** If the Accessibility toggle is restricted after sideloading, open **App info -> More (three dots) -> Allow restricted settings**, then enable **PAUSA Guard** in Accessibility settings.
+
 PAUSA is a local-only Android digital wellbeing application designed to block endless scrolling inside selected social media apps while keeping useful features accessible. It follows a calm, Google Pixel-inspired Material 3 design system with zero accounts, zero ads, zero tracking, and no `INTERNET` permission.
 
 - **Package ID:** `com.scratch.pausa`
