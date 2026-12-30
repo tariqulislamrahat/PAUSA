@@ -35,5 +35,5 @@ Arbitrary text (private messages, captions, comments, usernames, search queries,
 
 ## Local Storage
 
-- **DataStore (`pausa_preferences`):** UI preferences, selected app IDs, mode (`Normal` / `Strict`), per-app `Feed`/`Reels`/`Both`/`Neither` configs, and active session snapshot.
+- **DataStore (`pausa_preferences`):** UI preferences, selected app IDs, mode (`Normal` / `Strict`), per-app `Reels only` / `Feed & Reels (full app)` / `Neither` configs, and active session snapshot.
 - **Room (`pausa_local.db`):** Chronological session history (`session_history`) and real blocking counts (`blocking_events`). History and insights can be cleared from inside the app.

@@ -5,13 +5,13 @@ Make Time Intentional.
 PAUSA is a local-only Android digital wellbeing application designed to block endless scrolling inside selected social media apps while keeping useful features accessible. It follows a calm, Google Pixel-inspired Material 3 design system with zero accounts, zero ads, zero tracking, and no `INTERNET` permission.
 
 - **Package ID:** `com.scratch.pausa`
-- **Version:** `7.2.6` (`versionCode 26`)
+- **Version:** `7.3.0` (`versionCode 27`)
 - **Platform:** Android 8.0+ (`minSdk 26`, `targetSdk 36`, `compileSdk 36`)
 - **Stack:** Kotlin, Jetpack Compose, Material 3, Hilt, Room, DataStore, WorkManager
 
 ## Features
 
-- **Normal Mode:** Independently toggle **Feed** and **Reels** (`Shorts` on YouTube, `For You` on TikTok) per app (`Feed only`, `Reels only`, `Both`, or `Neither`). Active sessions can be cancelled anytime via Cancel Guard.
+- **Normal Mode:** Choose **Reels** only (`Shorts` on YouTube, `For You` on TikTok) to keep the rest of the app accessible while blocking short-form feeds across entry paths, or select **Feed** to automatically include Reels and block the entire app strictly while the session is active. Active sessions can be cancelled anytime via Cancel Guard.
 - **Strict Mode:** Blocks selected apps completely for the chosen duration with no category exceptions and no in-app cancel button. State persists across app closure and device restart.
 - **Dual-Layer Detection:** Combines immediate navigation-control click matching (Layer 1) with destination-level accessibility tree classification (Layer 2) so alternative routes into Reels or Shorts are caught without blocking ordinary videos, messages, search, or profiles.
 - **Interactive Blocking Popup:** Displays a calm full-screen overlay with live remaining time, progress bar, end time, **Close App** (pauses cooperative media and returns Home without force-stopping), and **Open PAUSA**.
@@ -100,7 +100,7 @@ adb logcat -s PAUSA_DETECTOR
 - **Lint:** 0 fatal, 0 errors.
 - **Release build:** R8 minification and resource shrinking succeed (`1.66 MB` unsigned APK).
 - **Platform limitations:** Standard third-party Android apps cannot hide the system Accessibility shortcut toggle or prevent the device owner from revoking permissions, force-stopping, or uninstalling the app.
-- **Hardware testing:** Verified `v7.2.6` live on Infinix Hot 20S (Android 12, Facebook `591.1.0.61.56`) for `PAUSA Guard` binding, zero `ForegroundServiceDidNotStartInTimeException` crashes, Facebook Home Feed vs Reels tab separation, and Feed-suggestion `ImmersiveActivity` Reels blocking; other OEMs/API levels remain pending (see [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md)).
+- **Hardware testing:** Verified `v7.2.6` live on Infinix Hot 20S (Android 12, Facebook `591.1.0.61.56`) for `PAUSA Guard` binding, zero `ForegroundServiceDidNotStartInTimeException` crashes, Facebook Home Feed vs Reels tab separation, and Feed-suggestion `ImmersiveActivity` Reels blocking; `v7.3.0` full-app Feed blocking verified by unit tests and install checks (other OEMs/API levels remain pending; see [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md)).
 
 ## Documentation
 
