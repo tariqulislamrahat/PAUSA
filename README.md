@@ -23,6 +23,10 @@ Make Time Intentional.
 
 > **Android 13+ sideloading:** If the Accessibility toggle is restricted after installing the APK, open **App info -> More (three dots) -> Allow restricted settings**, then enable **PAUSA Guard** in Accessibility settings.
 
+## Installation Notice
+
+PAUSA is not currently available on the Google Play Store and is not Google Play Protect verified. Depending on your Android version and phone brand, you may see installation warnings, compatibility errors, or your device may block installation. Please review any warning carefully and decide based on your own comfort with sideloaded apps.
+
 ---
 
 PAUSA is an open-source, offline-only Android digital wellbeing app that stops endless scrolling on selected social media apps while keeping useful features accessible. Built with a calm, Google Pixel-inspired Material 3 interface, it requires no account, shows no ads, collects no analytics, and declares no `INTERNET` permission.
