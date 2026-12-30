@@ -20,6 +20,7 @@ import java.time.format.DateTimeFormatter
 
 enum class OverlayReason {
     TARGETED_SECTION,
+    NORMAL_FULL_APP_BLOCK,
     STRICT_APP_BLOCK
 }
 
@@ -185,6 +186,15 @@ class BlockingOverlayManager(
                 }
                 titleView?.text = "Stay with your plan."
                 subtitleView?.text = "Blocked until your session ends."
+            }
+            OverlayReason.NORMAL_FULL_APP_BLOCK -> {
+                contextView?.text = if (!blockedAppLabel.isNullOrBlank()) {
+                    "$blockedAppLabel · Feed blocked"
+                } else {
+                    "Feed blocked"
+                }
+                titleView?.text = "Stay with your plan."
+                subtitleView?.text = "Full app paused while Feed is blocked."
             }
             OverlayReason.TARGETED_SECTION -> {
                 contextView?.text = when {

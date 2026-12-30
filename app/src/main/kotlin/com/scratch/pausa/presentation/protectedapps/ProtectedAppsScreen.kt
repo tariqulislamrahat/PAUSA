@@ -161,6 +161,8 @@ fun ProtectedAppsScreen(
                             "Strict app block"
                         } else if (keepLastActiveApp) {
                             "Keep at least 1 active"
+                        } else if (info.isSelected && cfg.blocksWholeApp) {
+                            "Full app block"
                         } else {
                             "Normal mode"
                         },
@@ -174,7 +176,7 @@ fun ProtectedAppsScreen(
                         onToggle = { checked -> viewModel.toggleApp(info.app.id, checked) }
                     )
 
-                    // Independent Feed / Reels toggles (Feed, Reels, Both, Neither) in Normal Mode only
+                    // Feed (full-app block, automatically includes Reels) or Reels-only in Normal Mode
                     if (!isStrict && info.isInstalled && info.isSelected) {
                         AppBlockConfigSelector(
                             selectedConfig = cfg,

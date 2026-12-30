@@ -49,7 +49,8 @@ private sealed interface BlockingState {
     data class PopupVisible(
         val packageName: String,
         val mode: ProtectionMode,
-        val category: ContentCategory?
+        val category: ContentCategory?,
+        val isFullAppBlock: Boolean = mode == ProtectionMode.STRICT
     ) : BlockingState
     data class DismissedByUser(
         val packageName: String,
@@ -290,18 +291,23 @@ class PausaAccessibilityService : AccessibilityService() {
         }
 
         val currentState = blockingState
+        val isFullAppBlockNow = shouldBlockWholeApp(activeSession, resolvedPkg)
         if (currentState is BlockingState.PopupVisible &&
             currentState.packageName == resolvedPkg
         ) {
+            if (isFullAppBlockNow && !currentState.isFullAppBlock) {
+                showFullAppPopup(resolvedPkg, isStrict = activeSession.mode == ProtectionMode.STRICT)
+                return
+            }
             if (overlayManager?.isShowing() != true) {
-                if (currentState.mode == ProtectionMode.STRICT) {
-                    showStrictPopup(resolvedPkg)
+                if (isFullAppBlockNow) {
+                    showFullAppPopup(resolvedPkg, isStrict = activeSession.mode == ProtectionMode.STRICT)
                 } else {
                     evaluateNormalMode(resolvedPkg)
                 }
                 return
             }
-            if (currentState.mode == ProtectionMode.NORMAL && isWindowTransition) {
+            if (!isFullAppBlockNow && isWindowTransition) {
                 val handler = workerHandler ?: return
                 pendingImmediate?.let { handler.removeCallbacks(it) }
                 val check = Runnable { evaluateNormalMode(resolvedPkg, isDismissCheck = true) }
@@ -311,9 +317,10 @@ class PausaAccessibilityService : AccessibilityService() {
             return
         }
 
-        // LAYER 1 — Immediate navigation-button / control-click detection (Normal Mode)
+        // LAYER 1 — Immediate navigation-button / control-click detection (Normal Mode Reels-only)
         val isViewClicked = eventType == AccessibilityEvent.TYPE_VIEW_CLICKED
         if (isViewClicked &&
+            !isFullAppBlockNow &&
             activeSession.mode == ProtectionMode.NORMAL &&
             sessionManager.isPackageProtectedNow(resolvedPkg)
         ) {
@@ -457,8 +464,8 @@ class PausaAccessibilityService : AccessibilityService() {
             if (fgPkg !in SupportedApp.allPackageNames) return@post
             if (!sessionManager.isPackageProtectedNow(fgPkg)) return@post
             foregroundPackage = fgPkg
-            if (activeSession.mode == ProtectionMode.STRICT) {
-                showStrictPopup(fgPkg)
+            if (shouldBlockWholeApp(activeSession, fgPkg)) {
+                showFullAppPopup(fgPkg, isStrict = activeSession.mode == ProtectionMode.STRICT)
             } else {
                 evaluateNormalMode(fgPkg)
             }
@@ -487,16 +494,23 @@ class PausaAccessibilityService : AccessibilityService() {
             }
         }
 
+        val activeSession = sessionManager.state.value.activeSession ?: return
+        val fullAppBlocked = shouldBlockWholeApp(activeSession, pkg)
         val currentState = blockingState
         if (currentState is BlockingState.DismissedByUser && currentState.packageName == pkg) {
-            if (!ForegroundWindowPolicy.isDismissedExpired(currentState.dismissedAtMs, nowMs)) {
+            val isRelaunchTransition = fullAppBlocked &&
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+                nowMs - currentState.dismissedAtMs >= FULL_BLOCK_RELAUNCH_MS
+            if (!isRelaunchTransition &&
+                !ForegroundWindowPolicy.isDismissedExpired(currentState.dismissedAtMs, nowMs)
+            ) {
                 return
             }
             blockingState = BlockingState.Idle
         }
 
-        if (mode == ProtectionMode.STRICT) {
-            showStrictPopup(pkg)
+        if (fullAppBlocked) {
+            showFullAppPopup(pkg, isStrict = mode == ProtectionMode.STRICT)
             return
         }
 
@@ -551,32 +565,52 @@ class PausaAccessibilityService : AccessibilityService() {
         handler.postDelayed(r4, RETRY_FOURTH_DELAY_MS)
     }
 
-    private fun showStrictPopup(pkg: String) {
+    private fun shouldBlockWholeApp(
+        activeSession: com.scratch.pausa.session.model.ActiveSession,
+        pkg: String
+    ): Boolean {
+        if (activeSession.mode == ProtectionMode.STRICT) return true
+        val supported = SupportedApp.fromPackageName(pkg) ?: return false
+        return activeSession.configFor(supported.id).blocksWholeApp
+    }
+
+    private fun showFullAppPopup(pkg: String, isStrict: Boolean) {
         val supported = SupportedApp.fromPackageName(pkg) ?: return
         val nowMs = timeProvider.wallTimeMs()
         cancelPendingWork()
+        val expectedMode = if (isStrict) ProtectionMode.STRICT else ProtectionMode.NORMAL
         val alreadyShowing = (blockingState as? BlockingState.PopupVisible)?.let {
-            it.packageName == pkg && it.mode == ProtectionMode.STRICT && overlayManager?.isShowing() == true
+            it.packageName == pkg &&
+                it.isFullAppBlock &&
+                it.mode == expectedMode &&
+                overlayManager?.isShowing() == true
         } == true
         if (alreadyShowing) return
 
         blockingState = BlockingState.PopupVisible(
             packageName = pkg,
-            mode = ProtectionMode.STRICT,
-            category = null
+            mode = expectedMode,
+            category = if (isStrict) null else ContentCategory.FEED,
+            isFullAppBlock = true
         )
         // Mount blocking popup immediately BEFORE any binder media-pause or DB logging IPC
         overlayManager?.show(
-            reason = OverlayReason.STRICT_APP_BLOCK,
+            reason = if (isStrict) OverlayReason.STRICT_APP_BLOCK else OverlayReason.NORMAL_FULL_APP_BLOCK,
             sessionInfoProvider = ::currentOverlaySessionInfo,
             blockedAppLabel = supported.displayName
         )
         val root = resolveTargetWindowRoot(pkg)
         mediaPauseHelper?.attemptPauseMedia(root)
-        recordRealBlock(pkg, supported.id, "STRICT_MODE", nowMs)
+        recordRealBlock(
+            packageName = pkg,
+            appId = supported.id,
+            categoryKey = if (isStrict) "STRICT_MODE" else "FULL_APP",
+            nowMs = nowMs
+        )
 
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, "pkg=$pkg mode=STRICT cat=FULL_APP action=BLOCK reason=StrictMode")
+            val modeLabel = if (isStrict) "STRICT" else "NORMAL_FEED_FULL"
+            Log.d(TAG, "pkg=$pkg mode=$modeLabel cat=FULL_APP action=BLOCK reason=FullAppBlock")
         }
     }
 
@@ -590,8 +624,8 @@ class PausaAccessibilityService : AccessibilityService() {
             if (foregroundPackage == expectedPackage) resetToIdleAndHide()
             return
         }
-        if (activeSession.mode == ProtectionMode.STRICT) {
-            showStrictPopup(expectedPackage)
+        if (shouldBlockWholeApp(activeSession, expectedPackage)) {
+            showFullAppPopup(expectedPackage, isStrict = activeSession.mode == ProtectionMode.STRICT)
             return
         }
 
@@ -1103,6 +1137,7 @@ class PausaAccessibilityService : AccessibilityService() {
         private const val MAX_EXTRACT_DURATION_MS = 220L
         private const val FB_VIEW_ID_PROBE_INTERVAL_MS = 350L
         private const val EVAL_DEBOUNCE_MS = 120L
+        private const val FULL_BLOCK_RELAUNCH_MS = 180L
         private const val RETRY_FIRST_DELAY_MS = 50L
         private const val RETRY_SECOND_DELAY_MS = 180L
         private const val RETRY_THIRD_DELAY_MS = 450L

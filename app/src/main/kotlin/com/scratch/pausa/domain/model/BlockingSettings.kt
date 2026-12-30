@@ -11,7 +11,7 @@ enum class ProtectionMode(
 ) {
     NORMAL(
         label = "Normal",
-        description = "Block Feed, Reels, or both per app. Cancel anytime."
+        description = "Block Reels only, or select Feed to block the whole app."
     ),
     STRICT(
         label = "Strict",
@@ -28,11 +28,12 @@ enum class ContentCategory(val displayName: String) {
 }
 
 /**
- * Exact independent Feed/Reels rule combinations in Normal Mode:
- * - FEED_ONLY: block Feed, allow Reels
- * - REELS_ONLY: allow Feed, block Reels
- * - BOTH: block Feed, block Reels
- * - NONE: allow Feed, allow Reels ("Neither")
+ * Valid Feed/Reels rule combinations in Normal Mode:
+ * - REELS_ONLY: app remains accessible; entering Reels/Shorts/For You is blocked
+ * - BOTH: Feed automatically includes Reels and blocks the entire app
+ * - NONE: neither blocked ("Neither")
+ *
+ * Legacy `FEED_ONLY` values are normalized to `BOTH` during decoding.
  */
 enum class AppBlockConfig(
     val blockFeed: Boolean,
@@ -40,10 +41,12 @@ enum class AppBlockConfig(
     val shortLabel: String,
     val summary: String
 ) {
-    FEED_ONLY(true, false, "Feed", "Feed only"),
     REELS_ONLY(false, true, "Reels", "Reels only"),
-    BOTH(true, true, "Both", "Feed & Reels"),
+    BOTH(true, true, "Feed & Reels", "Full app blocked"),
     NONE(false, false, "Neither", "Feed & Reels allowed");
+
+    /** Selecting Feed strictly blocks the entire app (including Reels) from opening. */
+    val blocksWholeApp: Boolean get() = blockFeed
 
     fun allowsCategory(category: ContentCategory?): Boolean = when (category) {
         ContentCategory.FEED -> blockFeed
@@ -53,14 +56,17 @@ enum class AppBlockConfig(
 
     companion object {
         fun fromToggles(blockFeed: Boolean, blockReels: Boolean): AppBlockConfig = when {
-            blockFeed && blockReels -> BOTH
-            blockFeed -> FEED_ONLY
+            blockFeed -> BOTH
             blockReels -> REELS_ONLY
             else -> NONE
         }
 
-        fun fromStorage(raw: String?): AppBlockConfig =
-            entries.firstOrNull { it.name == raw } ?: REELS_ONLY
+        fun fromStorage(raw: String?): AppBlockConfig = when (raw) {
+            "FEED_ONLY", "BOTH" -> BOTH
+            "NONE" -> NONE
+            "REELS_ONLY" -> REELS_ONLY
+            else -> REELS_ONLY
+        }
     }
 }
 
@@ -80,17 +86,15 @@ object AppCategoryLabels {
     fun summaryFor(app: SupportedApp, config: AppBlockConfig): String {
         val reelsName = reelsLabel(app)
         return when (config) {
-            AppBlockConfig.FEED_ONLY -> "Feed only"
             AppBlockConfig.REELS_ONLY -> "$reelsName only"
-            AppBlockConfig.BOTH -> "Feed & $reelsName"
+            AppBlockConfig.BOTH -> "Full app blocked (Feed & $reelsName)"
             AppBlockConfig.NONE -> "Neither (allowed)"
         }
     }
 
     fun shortLabelFor(app: SupportedApp, config: AppBlockConfig): String = when (config) {
-        AppBlockConfig.FEED_ONLY -> "Feed"
         AppBlockConfig.REELS_ONLY -> reelsLabel(app)
-        AppBlockConfig.BOTH -> "Both"
+        AppBlockConfig.BOTH -> "Full app"
         AppBlockConfig.NONE -> "Neither"
     }
 

@@ -789,27 +789,54 @@ fun AppBlockConfigSelector(
     onSelect: (AppBlockConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reelsLockedByFeed = selectedConfig.blockFeed
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        data class ToggleChip(
+            val label: String,
+            val checked: Boolean,
+            val interactive: Boolean,
+            val locked: Boolean,
+            val nextConfig: () -> AppBlockConfig
+        )
         listOf(
-            Triple(feedLabel, selectedConfig.blockFeed) {
-                AppBlockConfig.fromToggles(!selectedConfig.blockFeed, selectedConfig.blockReels)
-            },
-            Triple(reelsLabel, selectedConfig.blockReels) {
-                AppBlockConfig.fromToggles(selectedConfig.blockFeed, !selectedConfig.blockReels)
-            }
-        ).forEach { (label, checked, nextConfig) ->
+            ToggleChip(
+                label = feedLabel,
+                checked = selectedConfig.blockFeed,
+                interactive = enabled,
+                locked = false,
+                nextConfig = {
+                    // Selecting Feed automatically selects Reels (full-app block).
+                    AppBlockConfig.fromToggles(!selectedConfig.blockFeed, selectedConfig.blockReels)
+                }
+            ),
+            ToggleChip(
+                label = reelsLabel,
+                checked = selectedConfig.blockReels || reelsLockedByFeed,
+                interactive = enabled && !reelsLockedByFeed,
+                locked = reelsLockedByFeed,
+                nextConfig = {
+                    AppBlockConfig.fromToggles(false, !selectedConfig.blockReels)
+                }
+            )
+        ).forEach { chip ->
             Surface(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 44.dp)
-                    .alpha(if (enabled) 1f else 0.55f)
+                    .alpha(
+                        when {
+                            !enabled -> 0.55f
+                            chip.locked -> 0.80f
+                            else -> 1f
+                        }
+                    )
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable(enabled = enabled) { onSelect(nextConfig()) },
+                    .clickable(enabled = chip.interactive) { onSelect(chip.nextConfig()) },
                 shape = RoundedCornerShape(14.dp),
-                color = if (checked) {
+                color = if (chip.checked) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerHigh
@@ -820,9 +847,11 @@ fun AppBlockConfigSelector(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    if (checked) {
+                    if (chip.checked) {
                         Icon(
-                            painter = painterResource(PausaIcons.CheckCircle),
+                            painter = painterResource(
+                                if (chip.locked) PausaIcons.Lock else PausaIcons.CheckCircle
+                            ),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer
@@ -830,9 +859,9 @@ fun AppBlockConfigSelector(
                         Spacer(modifier = Modifier.width(6.dp))
                     }
                     Text(
-                        text = label,
+                        text = chip.label,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (checked) {
+                        color = if (chip.checked) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
