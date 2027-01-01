@@ -14,9 +14,19 @@ An open-source, offline-only Android digital wellbeing app that pauses endless s
 ![Network](https://img.shields.io/badge/network-offline%20only-536F57?style=flat-square)
 ![Ads](https://img.shields.io/badge/ads-none-536F57?style=flat-square)
 
+<p align="center">
+  <a href="https://pausa.en.uptodown.com/android">
+    <img src="https://img.shields.io/badge/GET_IT_ON-Uptodown-00AAD5?style=for-the-badge" alt="Get PAUSA on Uptodown" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.4.0/pausa-v7.4.0.apk">
+    <img src="https://img.shields.io/badge/DOWNLOAD_APK-GitHub_Releases-536F57?style=for-the-badge&logo=github&logoColor=white" alt="Download PAUSA APK from GitHub Releases" />
+  </a>
+</p>
+
 <br />
 
-[Download v7.4.0](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.4.0/pausa-v7.4.0.apk) ·
+[Download](#download) ·
 [Release Notes](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.4.0) ·
 [Screenshots](#screenshots) ·
 [How It Works](#how-blocking-works) ·
@@ -33,8 +43,24 @@ An open-source, offline-only Android digital wellbeing app that pauses endless s
 
 ## Download
 
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Uptodown</strong><br />
+      <sub>Official Uptodown Android listing for PAUSA.</sub><br /><br />
+      <a href="https://pausa.en.uptodown.com/android">Get PAUSA on Uptodown</a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>GitHub Releases</strong><br />
+      <sub>Direct APK download with SHA-256 checksum and release notes.</sub><br /><br />
+      <a href="https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.4.0/pausa-v7.4.0.apk">Download v7.4.0 APK</a>
+    </td>
+  </tr>
+</table>
+
 | Item | Details |
 | --- | --- |
+| **Uptodown** | [pausa.en.uptodown.com/android](https://pausa.en.uptodown.com/android) |
 | **Latest APK (`v7.4.0`)** | [pausa.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.4.0/pausa-v7.4.0.apk) |
 | **Release Page** | [v7.4.0 Release Notes](https://github.com/tariqulislamrahat/PAUSA/releases/tag/v7.4.0) |
 | **Package ID** | `com.scratch.pausa` (`versionCode 28`) |
@@ -132,7 +158,13 @@ See [docs/PRIVACY.md](docs/PRIVACY.md) for the full breakdown.
 
 ## Installation
 
-### Direct APK
+### From Uptodown
+
+1. Open [PAUSA on Uptodown](https://pausa.en.uptodown.com/android) and download the latest version.
+2. Open the downloaded file to install (enable installs from your browser or Uptodown if prompted).
+3. On Android 13+, open **App info -> More (three dots) -> Allow restricted settings** if the Accessibility toggle is blocked, then enable **PAUSA Guard**.
+
+### Direct APK (GitHub)
 
 1. Download [pausa.apk](https://github.com/tariqulislamrahat/PAUSA/releases/download/v7.4.0/pausa-v7.4.0.apk) on your Android device and open it to install.
 2. On Android 13+, open **App info -> More (three dots) -> Allow restricted settings** if the Accessibility toggle is blocked.
